@@ -637,3 +637,18 @@ body.care .eyebrow{ color:var(--safe); }
 .pv-wait .pv-mark{ margin-bottom:3.2rem; }
 .pv-wait .loading-dot{ margin:0 auto 3.4rem; }
 .inp::placeholder{ color:#A9A9A5; opacity:1; }
+/* 1.5.1 회복 지원 첫 화면 */
+.intro .h1{ line-height:1.42; margin:1.3rem 0 1.1rem; }
+.intro .lead{ margin-bottom:1.5rem; }
+.intro .statcard{ padding:24px 18px 22px; }
+.intro .statcard .cols > div{ text-align:center; padding:0 6px; }
+.intro .statcard .cols > div:first-child{ padding-left:6px; }
+.intro .statcard .n{ font-size:2.15rem; line-height:1.15; }
+.intro .statcard .l{ font-size:.9rem; margin-top:.35rem; }
+.intro .statcard .pl2{ margin-top:20px; padding-top:18px; font-size:.95rem; gap:.65rem; line-height:1.5; }
+.intro .statcard .pl2 svg{ width:1.3rem; height:1.3rem; }
+.intro-go{ margin-top:0; padding-top:1.25rem; }
+.intro-go .cta{ padding:22px 20px 22px 24px; }
+.intro-go .cta b{ font-size:1.3rem; }
+.intro-go .cta small{ font-size:.9rem; display:block; margin-top:.2rem; }
+.intro-go .cta .go{ width:3rem; height:3rem; }
