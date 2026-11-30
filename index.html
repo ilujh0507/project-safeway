@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#EDEDEB" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0A0F24" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>세이프웨이</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app">
+  <div id="map"></div>
+
+  <!-- 상단: 상황 한 줄 + 설정 -->
+  <header id="top">
+    <div class="top-row">
+      <button class="glass logo-pill" id="statusPill" aria-label="현재 상황">
+        <span class="logo" data-logo></span>
+        <span class="pill-text"><b id="statusTitle">세이프웨이</b><small id="statusSub">주변 화재 없음</small></span>
+      </button>
+      <button class="glass round" id="btnSettings" aria-label="설정"><svg viewBox="0 0 24 24"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button>
+    </div>
+    <div class="chips" id="chips">
+      <button class="chip" data-cat="shelter"><i class="dot shelter"></i>대피장소</button>
+      <button class="chip" data-cat="fire"><i class="dot fire"></i>소방서</button>
+      <button class="chip" data-cat="hospital"><i class="dot hospital"></i>병원</button>
+      <button class="chip" data-cat="pharmacy"><i class="dot pharmacy"></i>약국</button>
+    </div>
+  </header>
+
+  <!-- 긴급 대피 모드 상단 띠 -->
+  <div id="emBand" hidden>
+    <div class="em-l"><span class="em-dot"></span><div><b id="emTitle">긴급 대피 모드</b><small id="emSub"></small></div></div>
+    <span class="em-time" id="emTime"></span>
+  </div>
+
+  <!-- 길 안내 상단 카드 -->
+  <div id="navTop" hidden>
+    <div class="nav-turn" id="navIcon"></div>
+    <div class="nav-txt"><b id="navMain"></b><small id="navSubT"></small></div>
+    <button class="round small ghost" id="btnVoice" aria-label="음성 안내"></button>
+  </div>
+
+  <!-- 지도 오른쪽 버튼 -->
+  <div id="fabs">
+    <button class="glass round" id="btnCompass" hidden aria-label="북쪽으로"><svg viewBox="0 0 24 24" class="needle"><path d="M12 3l4 9h-8z" fill="#F25623" stroke="none"/><path d="M12 21l-4-9h8z" fill="currentColor" stroke="none" opacity=".35"/></svg></button>
+    <button class="glass round" id="btnLocate" aria-label="내 위치"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.4" class="fillme"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></svg></button>
+  </div>
+
+  <!-- 긴급 대피 모드 하단 패널 -->
+  <section id="emPanel" hidden>
+    <div class="em-guide" id="emGuide"></div>
+    <div class="em-actions">
+      <button class="btn dark grow" id="btnPlan"><svg viewBox="0 0 24 24"><path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2z"/><path d="M9 3v16M15 5v16"/></svg>피난안내도</button>
+      <button class="btn danger grow" id="btnExit"><svg viewBox="0 0 24 24"><path d="M10 4H5v16h5"/><path d="M14 8l4 4-4 4M18 12H9"/></svg>밖으로 나왔어요</button>
+      <a class="btn round call" id="btn119" href="tel:119" aria-label="119 전화">119</a>
+    </div>
+    <button class="link" id="btnEndEm">대피 모드 끝내기</button>
+  </section>
+
+  <!-- 하단 시트(장소 카드, 목록, 안내 등 공용) -->
+  <section id="sheet" class="sheet" aria-hidden="true">
+    <div class="grab"></div>
+    <div id="sheetBody"></div>
+  </section>
+
+  <!-- 하단 플로팅 탭바 -->
+  <nav id="tabbar" class="glass">
+    <span class="tab-ind" id="tabInd"></span>
+    <button class="tab on" data-tab="map"><svg viewBox="0 0 24 24"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg><span>대피 지도</span></button>
+    <button class="tab" data-tab="care"><svg viewBox="0 0 24 24"><path d="M12 21s-7-4.4-9.3-9A5.3 5.3 0 0 1 12 6a5.3 5.3 0 0 1 9.3 6c-2.3 4.6-9.3 9-9.3 9Z"/></svg><span>회복 지원</span></button>
+  </nav>
+
+  <!-- 회복 지원 탭 -->
+  <main id="care" class="page" hidden></main>
+
+  <!-- 전체 화면 레이어(피난안내도, 신청 단계, 설정 등) -->
+  <section id="layer" class="layer" hidden></section>
+
+  <!-- 모달 -->
+  <div id="modal" class="modal" hidden><div class="modal-card" id="modalCard"></div></div>
+
+  <!-- 알림 배너 -->
+  <div id="toast" class="toast" hidden></div>
+  <div id="push" class="push" hidden></div>
+</div>
+<script src="vendor/maplibre-gl.js"></script>
+<script src="plan.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
