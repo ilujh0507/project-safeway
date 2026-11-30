@@ -953,7 +953,7 @@
       el.innerHTML = `<div class="intro"><div class="phead"><span class="logo" data-logo></span></div>
         <div class="h1">대피 후에도<br>곁에 있을게요</div>
         <p class="lead">두고 온 물건, 몸과 마음, 받을 수 있는 보상까지 한 곳에서 도와드려요.</p>
-        <div class="statcard"><div class="cols"><div><div class="n">6</div><div class="l">지원 항목</div></div><div><div class="n">5분</div><div class="l">신청 시간</div></div><div><div class="n o">3년</div><div class="l">보상 청구 기한</div></div></div>
+        <div class="statcard"><div class="cols"><div><div class="n">6가지</div><div class="l">지원 항목</div></div><div><div class="n">5분</div><div class="l">신청 시간</div></div><div><div class="n o">3년</div><div class="l">보상 청구 기한</div></div></div>
         <div class="pl2">${IC.shield}<span>시민안전보험에 자동으로 가입돼 있어요. 상담과 안내는 무료예요.</span></div></div>
         <div class="intro-go"><button class="cta" id="c-auth"><span><b>간편인증으로 시작</b><small>PASS, 카카오, 네이버, 토스</small></span><span class="go">${IC.arrow}</span></button></div></div>`;
       $('#c-auth').onclick = authFlow; fillLogos(); return;
@@ -1037,14 +1037,13 @@
     pick();
   }
   // 단계가 넘어갈 때도 화면이 쌓이듯: 앞으로는 새 단계가 오른쪽에서 덮고, 뒤로는 지금 단계가 오른쪽으로 빠짐
-  function stepAnim(el, dir) {
-    if (!motionOn() || !el) return;
-    const host = el.parentNode; const r = el.getBoundingClientRect(), hr = host.getBoundingClientRect();
-    const g = el.cloneNode(true); g.removeAttribute('id'); g.querySelectorAll('[id]').forEach(x => x.removeAttribute('id'));
-    g.className = 'step-ghost ' + (dir > 0 ? 'under' : 'over'); g.style.cssText = `top:${r.top - hr.top + host.scrollTop}px;left:${r.left - hr.left}px;width:${r.width}px`;
-    if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
-    host.appendChild(g); el.classList.remove('step-in', 'step-back'); el.offsetWidth; el.classList.add(dir > 0 ? 'step-in' : 'step-back');
-    setTimeout(() => { g.remove(); el.classList.remove('step-in', 'step-back'); }, 560);
+  // 단계 넘김도 설정 → 시연 설정과 같은 방식: 화면 전체가 앞 화면 위로 쌓이고, 뒤로 가면 같은 방식으로 빠진다
+  function stepAnim(_el, dir) {
+    if (!motionOn()) return;
+    const el = $('#layer'); if (!el || el.hidden) return;
+    layerGhost(el, dir > 0 ? 'under' : 'over');
+    el.classList.remove('pop'); el.style.animation = 'none'; el.offsetHeight; el.style.animation = '';
+    if (dir < 0) el.classList.add('pop');
   }
   function applyFlow() {
     if (!S.auth) { authFlow(); return; }
@@ -1194,7 +1193,7 @@
         ${S.cases[0] ? `<button class="setrow" id="myCase"><span class="ic">${IC.doc}</span><span class="tx"><b>내 접수번호</b><small>${esc(S.cases[0].no)}</small></span></button>` : ''}
         <button class="setrow" id="devRow"><span class="ic">${IC.code}</span><span class="tx"><b>개발자 모드</b><small>${S.set.dev ? '켜짐' : '꺼짐'}</small></span><span class="switch ${S.set.dev ? 'on' : ''}"></span></button>
         ${S.set.dev ? `<button class="btn dark full" id="devOpen" style="margin-top:4px">시연 설정</button>` : ''}
-        <div class="ver">${CONFIG.name} 1.5.1</div>`;
+        <div class="ver">${CONFIG.name} 1.5.2</div>`;
       document.querySelectorAll('#setBody .segc').forEach(sg => sg.querySelectorAll('button').forEach(b => b.onclick = () => segSlide(sg, b, () => { S.set[sg.dataset.k] = b.dataset.v; saveSet(); applyLook(); draw(); })));
       const flip = (el, fn) => { el.classList.toggle('on'); setTimeout(fn, motionOn() ? 240 : 0); };
       $('#fsSys').onclick = e => flip(e.currentTarget, () => { S.set.fs = S.set.fs === 'system' ? 'm' : 'system'; saveSet(); applyLook(); draw(); });
@@ -1226,18 +1225,21 @@
       const floors = tb ? Plan.floorsOf(tb) : [];
       const curFloor = live ? inc.floor : (floors.indexOf(S.set.ffloor) >= 0 ? S.set.ffloor : (tb ? pickFloor(tb) : null));
       const lbl = (t, extra) => `<div class="lbl" style="margin-top:16px">${t}${extra || ''}</div>`;
+      const prevCx = {}; if (motionOn()) body.querySelectorAll('.cx').forEach(w => { prevCx[w.dataset.cx] = { h: w.offsetHeight, html: w.innerHTML }; });
+      const cx = (k, on, html) => `<div class="cx" data-cx="${k}">${on ? html : ''}</div>`;
       body.innerHTML = `
         <div class="setgroup"><div class="lbl">내 위치</div>${seg('loc', [['device', 'GPS 사용'], ['sim', '자동 이동']])}
           <div class="muted dv-note">${auto ? '대피 길 안내를 시작하면 경로를 따라 저절로 걸어가요.' : '휴대폰을 들고 직접 걸으면 그 위치대로 안내해요.'}</div>
-          ${auto ? lbl('이동 속도') + seg('speed', [[1, '1배'], [3, '3배'], [6, '6배']]) : ''}
+          ${cx('speed', auto, lbl('이동 속도') + seg('speed', [[1, '1배'], [3, '3배'], [6, '6배']]))}
         </div>
         <div class="setgroup"><div class="lbl">화재 <small>${live ? '진행 중<i class="sep"></i>' + esc(inc.b.short || inc.b.name) + ' ' + esc(fireWhere(inc)) : (inc ? '진화 완료' : '')}</small></div>
           ${seg('fireAt', [['here', '지금 있는 건물'], ['pick', '지정 건물']])}
-          ${pick ? lbl('건물') + seg('preset', PRESETS.map((q, i) => [i, q.short])) : `
+          ${cx('preset', pick, lbl('건물') + seg('preset', PRESETS.map((q, i) => [i, q.short])))}
+          ${cx('find', !pick, `
             <button class="btn danger full dv-find" id="dvFind" ${finding ? 'disabled' : ''}>${IC.pin}${finding ? '건물을 찾고 있어요' : (S.set.hereB ? '다시 찾기' : '지금 있는 건물 찾기')}</button>
-            ${S.set.hereB ? `<div class="dv-found">${IC.check}<span><b>${esc(S.set.hereB.name)}</b><small>${esc(S.set.hereB.addr || '')}${S.set.hereB.levels ? (S.set.hereB.addr ? '<i class="sep"></i>' : '') + '지상 ' + S.set.hereB.levels + '층' : ''}</small></span></div>` : `<div class="muted dv-note">GPS로 지금 서 있는 건물을 찾아요. 다른 건물로 옮기면 다시 눌러 주세요.</div>`}`}
-          ${auto && tb ? lbl('시작 위치') + seg('start', [['inside', '건물 안'], ['danger', '위험 구역'], ['safe', '안전 구역']]) : ''}
-          ${tb ? lbl('발화 층') + `<div class="seg">${floors.map(f => `<button data-ff="${f}" class="${curFloor === f ? 'on' : ''}">${Plan.floorShort(f)}</button>`).join('')}</div>` + seg('side', [['서쪽', '서쪽'], ['동쪽', '동쪽']]) : ''}
+            ${S.set.hereB ? `<div class="dv-found">${IC.check}<span><b>${esc(S.set.hereB.name)}</b><small>${esc(S.set.hereB.addr || '')}${S.set.hereB.levels ? (S.set.hereB.addr ? '<i class="sep"></i>' : '') + '지상 ' + S.set.hereB.levels + '층' : ''}</small></span></div>` : `<div class="muted dv-note">GPS로 지금 서 있는 건물을 찾아요. 다른 건물로 옮기면 다시 눌러 주세요.</div>`}`)}
+          ${cx('start', auto && tb, lbl('시작 위치') + seg('start', [['inside', '건물 안'], ['danger', '위험 구역'], ['safe', '안전 구역']]))}
+          ${cx('floor', !!tb, lbl('발화 층') + `<div class="seg">${floors.map(f => `<button data-ff="${f}" class="${curFloor === f ? 'on' : ''}">${Plan.floorShort(f)}</button>`).join('')}</div>` + seg('side', [['서쪽', '서쪽'], ['동쪽', '동쪽']]))}
           <div class="muted dv-note">지도에서 건물을 길게 눌러도 그 건물에 바로 발령할 수 있어요.</div>
         </div>
         <div class="setgroup"><div class="lbl">회복 지원 진행 <small>신청한 뒤 담당자 처리를 흉내 내요</small></div><div class="devgrid"><button class="btn light" data-ac="next">다음 단계</button><button class="btn light" data-ac="more">서류 보완 요청</button><button class="btn light" data-ac="visit">방문 필요</button><button class="btn light" data-ac="closed">상담으로 마침</button></div></div>
@@ -1251,6 +1253,7 @@
         <button class="btn dark full" id="dvClear" style="margin-top:8px" ${inc ? '' : 'disabled'}>상황 종료</button>
         <div class="muted" style="font-size:.8rem;margin:12px 4px 0;line-height:1.5">화재 발령을 누르면 재난문자를 받는 것부터 시작해요. 상황 종료는 지금 시연만 끝내고 신청 기록은 남겨요. 기록까지 지우려면 설정에서 개발자 모드를 끄세요.</div>`;
       body.scrollTop = keepTop; body.querySelectorAll('.seg,.segc').forEach((e, i) => { if (keepX[i]) e.scrollLeft = keepX[i]; });
+      body.querySelectorAll('.cx').forEach(w => cxMorph(w, prevCx[w.dataset.cx]));
       body.querySelectorAll('.segc').forEach(sg => sg.querySelectorAll('button').forEach(bt => bt.onclick = () => segSlide(sg, bt, () => {
         const k = sg.dataset.k; let v = bt.dataset.v; if (k === 'preset' || k === 'speed') v = +v; S.set[k] = v; saveSet();
         if (k === 'side' && live) { S.inc.side = v; S.inc.updated = Date.now(); saveInc(); drawIncident(); }
@@ -1290,6 +1293,15 @@
       if (!('geolocation' in navigator)) { res(S.set.loc !== 'sim' && S.pos ? S.pos.c : null); return; }
       navigator.geolocation.getCurrentPosition(p => res([p.coords.longitude, p.coords.latitude]), () => res(S.set.loc !== 'sim' && S.pos ? S.pos.c : null), { enableHighAccuracy: true, timeout: 12000, maximumAge: 5000 });
     });
+  }
+  // 메뉴가 생기면 아래로 펼쳐지고, 없어지면 위로 접힌다(다른 줄은 그대로)
+  function cxMorph(w, prev) {
+    if (!prev) return; const nh = w.offsetHeight; if (Math.abs(prev.h - nh) < 2) return;
+    clearTimeout(w._t); const gone = nh === 0 && prev.h > 0;
+    if (gone) { w.innerHTML = prev.html; w.querySelectorAll('[id]').forEach(x => x.removeAttribute('id')); }
+    w.classList.add('cx-run'); w.style.height = prev.h + 'px'; w.style.opacity = prev.h ? 1 : 0; w.offsetHeight;
+    w.style.height = (gone ? 0 : nh) + 'px'; w.style.opacity = gone ? 0 : 1;
+    w._t = setTimeout(() => { if (gone) w.innerHTML = ''; w.classList.remove('cx-run'); w.style.height = ''; w.style.opacity = ''; }, 400);
   }
   // 세그먼트 버튼: 흰 알약이 미끄러져 간 뒤 화면을 다시 그림
   function segSlide(sg, bt, after) {

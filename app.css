@@ -652,3 +652,7 @@ body.care .eyebrow{ color:var(--safe); }
 .intro-go .cta b{ font-size:1.3rem; }
 .intro-go .cta small{ font-size:.9rem; display:block; margin-top:.2rem; }
 .intro-go .cta .go{ width:3rem; height:3rem; }
+/* 1.5.2 시연 설정 메뉴 펼침·접힘 */
+.cx{ display:flow-root; }
+.cx.cx-run{ overflow:hidden; transition:height .38s var(--ease), opacity .3s ease; }
+.cx.cx-run{ pointer-events:none; }
