@@ -26,7 +26,7 @@
   ];
   // 지도 아이콘: 흰 테두리 동그라미 안에 채워진 흰 아이콘
   const CATS = {
-    shelter: { label: '대피장소', color: '#2F6FE4', d: 'M12 3.4 3.6 10.3c-.4.3-.6.8-.6 1.3v8.1c0 .6.5 1.1 1.1 1.1h5.1v-5.6h6.8v5.6h5.1c.6 0 1.1-.5 1.1-1.1v-8.1c0-.5-.2-1-.6-1.3z' },
+    shelter: { label: '대피장소', color: '#3F6FD8', d: 'M12 3.4 3.6 10.3c-.4.3-.6.8-.6 1.3v8.1c0 .6.5 1.1 1.1 1.1h5.1v-5.6h6.8v5.6h5.1c.6 0 1.1-.5 1.1-1.1v-8.1c0-.5-.2-1-.6-1.3z' },
     fire: { label: '소방서', color: '#F2541B', bg: '#171717', ring: '#F2541B', glyph: '#F2541B', d: 'M12.6 2.2c3.7 4.3 7.4 7 7.4 11.6a8 8 0 0 1-16 0c0-3.4 2-5.9 3.4-7.9.3 2.4 1.3 3.6 2.6 3.8.2-2.7.6-4.9 2.6-7.5z' },
     hospital: { label: '병원', color: '#14A356', d: 'M9.6 3.5h4.8c.4 0 .7.3.7.7v4.9H20c.4 0 .7.3.7.7v4.8c0 .4-.3.7-.7.7h-4.9V20c0 .4-.3.7-.7.7H9.6c-.4 0-.7-.3-.7-.7v-4.7H4c-.4 0-.7-.3-.7-.7V9.8c0-.4.3-.7.7-.7h4.9V4.2c0-.4.3-.7.7-.7z' },
     pharmacy: { label: '약국', color: '#8A55F0', d: 'M7.6 7.4h8.8a4.6 4.6 0 0 1 0 9.2H7.6a4.6 4.6 0 0 1 0-9.2z', rot: -45, line: 'M12 7.4v9.2' }
@@ -186,7 +186,7 @@
     const empty = { type: 'FeatureCollection', features: [] };
     ['inc', 'route', 'acc'].forEach(id => { if (!map.getSource(id)) map.addSource(id, { type: 'geojson', data: empty, lineMetrics: id === 'route' }); });
     const dark = isDark();
-    map.addLayer({ id: 'acc-fill', type: 'fill', source: 'acc', paint: { 'fill-color': '#406EB7', 'fill-opacity': .12 } });
+    map.addLayer({ id: 'acc-fill', type: 'fill', source: 'acc', paint: { 'fill-color': '#3F6FD8', 'fill-opacity': .12 } });
     map.addLayer({ id: 'inc-caution', type: 'fill', source: 'inc', filter: ['==', ['get', 'k'], 'caution'], paint: { 'fill-color': '#F25623', 'fill-opacity': dark ? .1 : .07 } });
     map.addLayer({ id: 'inc-caution-line', type: 'line', source: 'inc', filter: ['==', ['get', 'k'], 'caution'], paint: { 'line-color': '#F25623', 'line-width': 1.5, 'line-dasharray': [3, 3], 'line-opacity': .7 } });
     map.addLayer({ id: 'inc-danger', type: 'fill', source: 'inc', filter: ['==', ['get', 'k'], 'danger'], paint: { 'fill-color': '#F25623', 'fill-opacity': dark ? .22 : .16 } });
@@ -194,7 +194,7 @@
     map.addLayer({ id: 'inc-bld', type: 'fill', source: 'inc', filter: ['==', ['get', 'k'], 'bld'], paint: { 'fill-color': '#F25623', 'fill-opacity': .85 } });
     map.addLayer({ id: 'route-case', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#fff', 'line-width': 12, 'line-opacity': dark ? .15 : .9 } });
     map.addLayer({ id: 'route-glow', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#F25623', 'line-width': 18, 'line-blur': 10, 'line-opacity': .35 } });
-    map.addLayer({ id: 'route', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-width': 7, 'line-gradient': ['interpolate', ['linear'], ['line-progress'], 0, '#F25623', 1, '#406EB7'] } });
+    map.addLayer({ id: 'route', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-width': 7, 'line-gradient': ['interpolate', ['linear'], ['line-progress'], 0, '#F25623', 1, '#3F6FD8'] } });
     // 가까이(14 이상): 지도 타일의 시설 / 멀리(14 미만): 미리 뽑아 둔 서울 시설 목록
     const symLayout = (sizeStops) => ({ 'icon-image': ['concat', 'cat-', catExpr()], 'icon-size': ['interpolate', ['linear'], ['zoom']].concat(sizeStops), 'icon-allow-overlap': !!S.cat, 'icon-padding': 0, 'text-field': ['step', ['zoom'], '', 13, ['coalesce', ['get', 'name:ko'], ['get', 'name']]], 'text-font': ['Noto Sans Regular'], 'text-size': 11.5, 'text-letter-spacing': -0.02, 'text-offset': [0, 1.45], 'text-anchor': 'top', 'text-optional': true, 'symbol-sort-key': ['match', ['get', 'subclass'], 'fire_station', 0, 'hospital', 1, 'park', 2, 3] });
     const symPaint = { 'text-color': dark ? '#C9CCD8' : '#3A3A3A', 'text-halo-color': dark ? '#0E1430' : '#fff', 'text-halo-width': 1.6 };
@@ -341,9 +341,12 @@
   function fireWhere(inc) { return Plan.floorText(inc.floor) + ' ' + inc.side + ' 구역'; }
   function renderStatus() {
     const pill = $('#statusPill'); const live = S.inc && S.inc.status !== 'out';
+    const w0 = pill.offsetWidth; pill.style.width = '';
     pill.classList.toggle('alert', !!live); pill.classList.toggle('quiet', !S.inc);
     $('#statusTitle').textContent = live ? incText(S.inc) + ' 화재' : (S.inc ? incText(S.inc) + ' 화재 진화' : CONFIG.name);
     $('#statusSub').innerHTML = live ? esc(fireWhere(S.inc)) + '<i class="sep"></i>' + hhmm(S.inc.updated) + ' 갱신' : (S.inc ? hhmm(S.inc.updated) + ' 진화 완료<i class="sep"></i>출입 통제 중' : '주변 화재 없음');
+    const w1 = pill.offsetWidth;
+    if (w0 && Math.abs(w1 - w0) > 2 && motionOn() && !document.body.classList.contains('care')) { pill.style.width = w0 + 'px'; pill.offsetWidth; pill.style.width = w1 + 'px'; clearTimeout(pill._wt); pill._wt = setTimeout(() => { pill.style.width = ''; }, 560); }
     if (S.em) renderEm();
   }
   $('#statusPill').onclick = () => { if (S.inc) openIncidentCard(); };
@@ -544,11 +547,11 @@
     map.getSource('route').setData({ type: 'Feature', geometry: { type: 'LineString', coordinates: r.coords } });
     const sp = g ? splitAt(r.coords, g) : { frac: 0 };
     let grad;
-    if (!g || sp.frac <= 0) grad = ['interpolate', ['linear'], ['line-progress'], 0, '#406EB7', 1, '#406EB7'];
+    if (!g || sp.frac <= 0) grad = ['interpolate', ['linear'], ['line-progress'], 0, '#3F6FD8', 1, '#3F6FD8'];
     else if (sp.frac >= .999) grad = ['interpolate', ['linear'], ['line-progress'], 0, '#F25623', 1, '#F25623'];
-    else { const a = Math.max(0, sp.frac - .03), z = Math.min(1, sp.frac + .03); grad = ['interpolate', ['linear'], ['line-progress'], 0, '#F25623', a, '#F25623', z, '#406EB7', 1, '#406EB7']; }
+    else { const a = Math.max(0, sp.frac - .03), z = Math.min(1, sp.frac + .03); grad = ['interpolate', ['linear'], ['line-progress'], 0, '#F25623', a, '#F25623', z, '#3F6FD8', 1, '#3F6FD8']; }
     map.setPaintProperty('route', 'line-gradient', grad);
-    map.setPaintProperty('route-glow', 'line-color', sp.frac > 0 ? '#F25623' : '#406EB7');
+    map.setPaintProperty('route-glow', 'line-color', sp.frac > 0 ? '#F25623' : '#3F6FD8');
     if (boundaryMarker) boundaryMarker.remove(); boundaryMarker = null;
     if (sp.pt && sp.frac < .999 && !(S.nav && S.nav.inSafe)) { const el = document.createElement('div'); el.className = 'boundary-tag'; el.textContent = '여기부터 안전 구역'; boundaryMarker = new maplibregl.Marker({ element: el, offset: [0, -16] }).setLngLat(sp.pt).addTo(map); }
     if (destMarker) destMarker.remove(); const de = document.createElement('div'); de.className = 'dest-pin'; de.textContent = r.dest ? r.dest.name : '도착'; destMarker = new maplibregl.Marker({ element: de, anchor: 'bottom', offset: [0, -6] }).setLngLat(r.coords[r.coords.length - 1]).addTo(map);
@@ -891,14 +894,15 @@
   let layerHideT = null;
   function openLayer(html, onClose) {
     const el = $('#layer'); if (layerHideT) { clearTimeout(layerHideT); layerHideT = null; el.hidden = true; }
-    if (!el.hidden) layerStack.push({ html: el.innerHTML, onClose: el._onClose, scroll: (el.querySelector('.lbody') || {}).scrollTop });
+    if (!el.hidden) layerStack.push({ html: el.innerHTML, onClose: el._onClose, scroll: (el.querySelector('.lbody') || {}).scrollTop, rebind: el._redraw });
+    el._redraw = null;
     el.innerHTML = html; el.hidden = false; el.classList.remove('out', 'pop'); el._onClose = onClose; el.style.animation = 'none'; el.offsetHeight; el.style.animation = '';
     el.querySelectorAll('[data-close]').forEach(b => b.onclick = closeLayer);
     return el;
   }
   function closeLayer() {
     const el = $('#layer'); const cb = el._onClose;
-    if (layerStack.length) { const p = layerStack.pop(); el.innerHTML = p.html; el.classList.remove('pop'); el.offsetHeight; if (motionOn()) el.classList.add('pop'); el._onClose = p.onClose; el.querySelectorAll('[data-close]').forEach(b => b.onclick = closeLayer); if (p.rebind) p.rebind(); if (cb) cb(); if (el._rebind) el._rebind(); return; }
+    if (layerStack.length) { const p = layerStack.pop(); el.innerHTML = p.html; el.classList.remove('pop'); el.offsetHeight; if (motionOn()) el.classList.add('pop'); el._onClose = p.onClose; el.querySelectorAll('[data-close]').forEach(b => b.onclick = closeLayer); el._redraw = p.rebind || null; if (p.rebind) p.rebind(); const lb = el.querySelector('.lbody'); if (lb && p.scroll) lb.scrollTop = p.scroll; if (cb) cb(); if (el._rebind) el._rebind(); return; }
     el.classList.add('out'); layerHideT = setTimeout(() => { layerHideT = null; el.hidden = true; el.classList.remove('out'); el.innerHTML = ''; }, motionOn() ? 480 : 0);
     if (cb) cb();
   }
@@ -931,12 +935,13 @@
   function renderCare() {
     const el = $('#care');
     if (!S.auth) {
-      el.innerHTML = `<div class="phead"><span class="logo" data-logo style="width:3rem;height:3rem"></span></div>
-        <div class="h1" style="margin-top:1.2rem">대피 후에도<br>곁에 있을게요</div>
-        <p class="lead">두고 온 물건, 몸과 마음, 받을 수 있는 보상을 한 곳에서 도와드려요. 회원가입 없이 본인인증으로 시작해요.</p>
-        <div class="statcard"><div class="cols"><div><div class="n">6</div><div class="l">지원 항목</div></div><div><div class="n">0원</div><div class="l">안내와 연결</div></div><div><div class="n o">3년</div><div class="l">보상 청구 기한</div></div></div>
-        <div class="prog"><i style="width:100%"></i></div><div class="pl"><span>시민안전보험은 자동 가입, 청구는 직접</span></div></div>
-        <button class="cta" id="c-auth"><span><b>간편인증으로 시작</b><small>PASS, 카카오, 네이버, 토스</small></span><span class="go">${IC.arrow}</span></button>`;
+      el.innerHTML = `<div class="intro"><div class="phead"><span class="logo" data-logo></span></div>
+        <div class="h1" style="margin-top:1.6rem">대피 후에도<br>곁에 있을게요</div>
+        <p class="lead">두고 온 물건, 몸과 마음, 받을 수 있는 보상까지 한 곳에서 도와드려요.</p>
+        <div class="statcard"><div class="cols"><div><div class="n">6</div><div class="l">지원 항목</div></div><div><div class="n">1명</div><div class="l">전담 매니저</div></div><div><div class="n o">3년</div><div class="l">보상 청구 기한</div></div></div>
+        <div class="pl2">${IC.shield}<span>시민안전보험에 자동으로 가입돼 있어요. 상담과 안내는 무료예요.</span></div></div>
+        <div class="helps">${WORRY.map(w => `<div class="help ${w.c}"><span class="hi">${w.ic}</span><span>${w.t}</span></div>`).join('')}</div>
+        <div class="intro-go"><button class="cta" id="c-auth"><span><b>간편인증으로 시작</b><small>PASS, 카카오, 네이버, 토스</small></span><span class="go">${IC.arrow}</span></button></div></div>`;
       $('#c-auth').onclick = authFlow; fillLogos(); return;
     }
     const act = S.cases.filter(c => c.state !== 'done' && c.state !== 'closed');
@@ -1014,7 +1019,7 @@
       $('#apDots').innerHTML = Array.from({ length: N }, (_, i) => `<i class="${i <= st.step ? 'on' : ''}"></i>`).join('');
       const nx = $('#apNext'); nx.disabled = false; nx.textContent = '다음';
       if (st.step === 0) {
-        $('#ap').innerHTML = `<div class="h2">무엇이 걱정되나요?</div><p class="lead">여러 개 골라도 돼요.</p><div class="tiles">${WORRY.map(w => `<button class="tile ${w.c} ${st.worries.includes(w.k) ? 'on' : ''}" data-k="${w.k}"><span class="ck">${IC.check}</span><span class="ti">${w.ic}</span>${w.t}</button>`).join('')}</div>
+        $('#ap').innerHTML = `<div class="h2">무엇이 걱정되나요?</div><p class="lead">여러 개 골라도 돼요.</p><div class="tiles">${WORRY.map(w => `<button class="tile ${w.c} ${st.worries.includes(w.k) ? 'on' : ''}" data-k="${w.k}"><span class="ck">${IC.check}</span><span class="ti">${w.ic}</span><span class="tt">${w.t}</span></button>`).join('')}</div>
           <div id="itemBox" ${st.worries.includes('item') ? '' : 'hidden'}><div class="field" style="margin-top:14px"><label>두고 온 물건과 위치</label><textarea class="inp" id="apItems" rows="3" placeholder="예: 7층 매표소 앞 검정 백팩, 노트북">${esc(st.items)}</textarea></div></div>`;
         document.querySelectorAll('#ap .tile').forEach(b => b.onclick = () => { const k = b.dataset.k; st.worries = st.worries.includes(k) ? st.worries.filter(x => x !== k) : st.worries.concat(k); b.classList.toggle('on'); $('#itemBox').hidden = !st.worries.includes('item'); nx.disabled = !st.worries.length; });
         $('#apItems').oninput = e => st.items = e.target.value;
@@ -1152,20 +1157,21 @@
         ${S.cases[0] ? `<button class="setrow" id="myCase"><span class="ic">${IC.doc}</span><span class="tx"><b>내 접수번호</b><small>${esc(S.cases[0].no)}</small></span></button>` : ''}
         <button class="setrow" id="devRow"><span class="ic">${IC.code}</span><span class="tx"><b>개발자 모드</b><small>${S.set.dev ? '켜짐' : '꺼짐'}</small></span><span class="switch ${S.set.dev ? 'on' : ''}"></span></button>
         ${S.set.dev ? `<button class="btn dark full" id="devOpen" style="margin-top:4px">시연 설정</button>` : ''}
-        <div class="ver">${CONFIG.name} 1.3</div>`;
+        <div class="ver">${CONFIG.name} 1.4</div>`;
       document.querySelectorAll('#setBody .segc').forEach(sg => sg.querySelectorAll('button').forEach(b => b.onclick = () => { S.set[sg.dataset.k] = b.dataset.v; saveSet(); applyLook(); draw(); }));
-      $('#fsSys').onclick = () => { S.set.fs = S.set.fs === 'system' ? 'm' : 'system'; saveSet(); applyLook(); draw(); };
-      $('#vcSw').onclick = () => { S.set.voice = !S.set.voice; saveSet(); renderVoiceBtn(); draw(); };
+      const flip = (el, fn) => { el.classList.toggle('on'); setTimeout(fn, motionOn() ? 240 : 0); };
+      $('#fsSys').onclick = e => flip(e.currentTarget, () => { S.set.fs = S.set.fs === 'system' ? 'm' : 'system'; saveSet(); applyLook(); draw(); });
+      $('#vcSw').onclick = e => flip(e.currentTarget, () => { S.set.voice = !S.set.voice; saveSet(); renderVoiceBtn(); draw(); });
       $('#locInfo').onclick = () => { startGeo(); toast('위치를 다시 확인할게요'); };
       if ($('#myCase')) $('#myCase').onclick = () => { closeLayer(); setTab('care'); statusLayer(S.cases[0]); };
       $('#devRow').onclick = () => {
-        if (!S.set.dev) { S.set.dev = true; saveSet(); draw(); return; }
+        if (!S.set.dev) { flip($('#devRow .switch'), () => { S.set.dev = true; saveSet(); draw(); }); return; }
         modal(`<h3>개발자 모드를 끌까요?</h3><p>시연하며 쌓인 화재 상황, 인증, 회복 지원 신청 기록이 모두 지워져요. 화면 설정은 그대로예요.</p><div class="btns"><button class="btn light" id="m-no">취소</button><button class="btn dark" id="m-yes">끄고 지우기</button></div>`);
         $('#m-no').onclick = closeModal; $('#m-yes').onclick = () => { closeModal(); resetDemo(); };
       };
       if ($('#devOpen')) $('#devOpen').onclick = openDev;
     };
-    draw();
+    draw(); $('#layer')._redraw = draw;
   }
 
   /* ================= 개발자 모드 · 시연 설정 ================= */

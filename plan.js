@@ -229,9 +229,15 @@
     g += ICON.ev(L.core.x + 30, L.core.y + 36) + ICON.wc(L.core.x + 80, L.core.y + 36);
     // 방 이름
     L.rooms.forEach(rm => {
-      const fs = Math.max(11, Math.min(18, rm.w / 7));
-      const sel = opts.roomId === rm.id;
-      g += `<text x="${rm.x + rm.w / 2}" y="${rm.y + rm.h / 2 + (rm.top ? -6 : 10)}" text-anchor="middle" font-size="${fs}" font-weight="${sel ? 800 : 600}" fill="#171717">${esc(rm.name)}</text>`;
+      // 방 너비에 맞춰 글자 크기를 정하고, 너무 좁으면 두 줄로 나눈다
+      const units = t => [...t].reduce((a, ch) => a + (/[가-힣]/.test(ch) ? .95 : ch === ' ' ? .3 : .58), 0);
+      const sel = opts.roomId === rm.id, cx = rm.x + rm.w / 2, cy = rm.y + rm.h / 2 + (rm.top ? -6 : 10), room = rm.w - 10;
+      let fs = Math.min(18, room / units(rm.name));
+      const parts = rm.name.split(' ');
+      if (fs < 12 && parts.length > 1) {
+        const f2 = Math.min(16, room / Math.max(...parts.map(units)));
+        g += `<text x="${cx}" y="${cy - f2 * .55}" text-anchor="middle" font-size="${f2}" font-weight="${sel ? 800 : 600}" fill="#171717">${parts.map((t, i) => `<tspan x="${cx}" dy="${i ? f2 * 1.15 : 0}">${esc(t)}</tspan>`).join('')}</text>`;
+      } else g += `<text x="${cx}" y="${cy}" text-anchor="middle" font-size="${Math.max(9, fs)}" font-weight="${sel ? 800 : 600}" fill="#171717">${esc(rm.name)}</text>`;
     });
     // 출구(1층)
     L.exits.forEach(ex => { g += `<rect x="${ex.x - 22}" y="${ex.y - 5}" width="44" height="10" fill="#fff"/>`; g += ICON.exit(ex.x, ex.y + 24); });
