@@ -656,3 +656,7 @@ body.care .eyebrow{ color:var(--safe); }
 .cx{ display:flow-root; }
 .cx.cx-run{ overflow:hidden; transition:height .38s var(--ease), opacity .3s ease; }
 .cx.cx-run{ pointer-events:none; }
+/* 1.5.3 화재 지점: 검정 바탕 + 주황 테두리 + 주황 불꽃 (소방서는 원래 주황 동그라미) */
+.firepin{ width:52px; height:52px; }
+.firepin .core{ position:relative; z-index:1; width:40px; height:40px; background:#171717; border:3.5px solid #F2541B; box-shadow:0 0 0 2px #fff, 0 6px 18px rgba(0,0,0,.35); }
+.firepin .core svg{ width:22px; height:22px; }

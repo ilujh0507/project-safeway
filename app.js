@@ -27,7 +27,7 @@
   // 지도 아이콘: 흰 테두리 동그라미 안에 채워진 흰 아이콘
   const CATS = {
     shelter: { label: '대피장소', color: '#3F6FD8', d: 'M12 3.4 3.6 10.3c-.4.3-.6.8-.6 1.3v8.1c0 .6.5 1.1 1.1 1.1h5.1v-5.6h6.8v5.6h5.1c.6 0 1.1-.5 1.1-1.1v-8.1c0-.5-.2-1-.6-1.3z' },
-    fire: { label: '소방서', color: '#F2541B', bg: '#171717', ring: '#F2541B', glyph: '#F2541B', d: 'M12.6 2.2c3.7 4.3 7.4 7 7.4 11.6a8 8 0 0 1-16 0c0-3.4 2-5.9 3.4-7.9.3 2.4 1.3 3.6 2.6 3.8.2-2.7.6-4.9 2.6-7.5z' },
+    fire: { label: '소방서', color: '#F2541B', d: 'M12.6 2.2c3.7 4.3 7.4 7 7.4 11.6a8 8 0 0 1-16 0c0-3.4 2-5.9 3.4-7.9.3 2.4 1.3 3.6 2.6 3.8.2-2.7.6-4.9 2.6-7.5z' },
     hospital: { label: '병원', color: '#14A356', d: 'M9.6 3.5h4.8c.4 0 .7.3.7.7v4.9H20c.4 0 .7.3.7.7v4.8c0 .4-.3.7-.7.7h-4.9V20c0 .4-.3.7-.7.7H9.6c-.4 0-.7-.3-.7-.7v-4.7H4c-.4 0-.7-.3-.7-.7V9.8c0-.4.3-.7.7-.7h4.9V4.2c0-.4.3-.7.7-.7z' },
     pharmacy: { label: '약국', color: '#8A55F0', d: 'M7.6 7.4h8.8a4.6 4.6 0 0 1 0 9.2H7.6a4.6 4.6 0 0 1 0-9.2z', rot: -45, line: 'M12 7.4v9.2' }
   };
@@ -334,7 +334,7 @@
     feats.push({ type: 'Feature', properties: { k: 'bld' }, geometry: { type: 'Polygon', coordinates: [S.inc.b.ring] } });
     map.getSource('inc').setData({ type: 'FeatureCollection', features: feats });
     if (live) {
-      const el = document.createElement('div'); el.className = 'firepin'; el.innerHTML = '<span class="ring"></span><span class="ring r2"></span><span class="core">' + IC.fire + '</span>';
+      const el = document.createElement('div'); el.className = 'firepin'; el.innerHTML = '<span class="ring"></span><span class="ring r2"></span><span class="core">' + glyphSvg('fire').replace('fill="#fff"', 'fill="#F2541B"') + '</span>';
       el.onclick = (e) => { e.stopPropagation(); openIncidentCard(); };
       fireMarker = new maplibregl.Marker({ element: el }).setLngLat(g.c).addTo(map);
     }
@@ -1193,7 +1193,7 @@
         ${S.cases[0] ? `<button class="setrow" id="myCase"><span class="ic">${IC.doc}</span><span class="tx"><b>내 접수번호</b><small>${esc(S.cases[0].no)}</small></span></button>` : ''}
         <button class="setrow" id="devRow"><span class="ic">${IC.code}</span><span class="tx"><b>개발자 모드</b><small>${S.set.dev ? '켜짐' : '꺼짐'}</small></span><span class="switch ${S.set.dev ? 'on' : ''}"></span></button>
         ${S.set.dev ? `<button class="btn dark full" id="devOpen" style="margin-top:4px">시연 설정</button>` : ''}
-        <div class="ver">${CONFIG.name} 1.5.2</div>`;
+        <div class="ver">${CONFIG.name} 1.5.3</div>`;
       document.querySelectorAll('#setBody .segc').forEach(sg => sg.querySelectorAll('button').forEach(b => b.onclick = () => segSlide(sg, b, () => { S.set[sg.dataset.k] = b.dataset.v; saveSet(); applyLook(); draw(); })));
       const flip = (el, fn) => { el.classList.toggle('on'); setTimeout(fn, motionOn() ? 240 : 0); };
       $('#fsSys').onclick = e => flip(e.currentTarget, () => { S.set.fs = S.set.fs === 'system' ? 'm' : 'system'; saveSet(); applyLook(); draw(); });
