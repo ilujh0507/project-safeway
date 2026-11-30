@@ -938,7 +938,7 @@
       el.innerHTML = `<div class="intro"><div class="phead"><span class="logo" data-logo></span></div>
         <div class="h1" style="margin-top:1.6rem">대피 후에도<br>곁에 있을게요</div>
         <p class="lead">두고 온 물건, 몸과 마음, 받을 수 있는 보상까지 한 곳에서 도와드려요.</p>
-        <div class="statcard"><div class="cols"><div><div class="n">6</div><div class="l">지원 항목</div></div><div><div class="n">1명</div><div class="l">전담 매니저</div></div><div><div class="n o">3년</div><div class="l">보상 청구 기한</div></div></div>
+        <div class="statcard"><div class="cols"><div><div class="n">6</div><div class="l">지원 항목</div></div><div><div class="n">5분</div><div class="l">신청 시간</div></div><div><div class="n o">3년</div><div class="l">보상 청구 기한</div></div></div>
         <div class="pl2">${IC.shield}<span>시민안전보험에 자동으로 가입돼 있어요. 상담과 안내는 무료예요.</span></div></div>
         <div class="helps">${WORRY.map(w => `<div class="help ${w.c}"><span class="hi">${w.ic}</span><span>${w.t}</span></div>`).join('')}</div>
         <div class="intro-go"><button class="cta" id="c-auth"><span><b>간편인증으로 시작</b><small>PASS, 카카오, 네이버, 토스</small></span><span class="go">${IC.arrow}</span></button></div></div>`;
