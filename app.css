@@ -133,12 +133,14 @@ svg{ width:1.25rem; height:1.25rem; fill:none; stroke:currentColor; stroke-width
 .sheet{ position:absolute; left:0; right:0; top:0; z-index:12; background:var(--card); border-radius:22px 22px 0 0; box-shadow:0 -4px 24px rgba(0,0,0,.10); display:flex; flex-direction:column; transform:translateY(120vh); visibility:hidden; will-change:transform; }
 .sheet.open{ visibility:visible; }
 .sheet.anim{ transition:transform var(--d) var(--ease); }
-.sheet .grab{ flex:none; height:28px; display:grid; place-items:center; touch-action:none; cursor:grab; position:relative; z-index:2; }
+.sheet .grab{ position:absolute; top:0; left:0; right:0; height:28px; display:grid; place-items:center; touch-action:none; cursor:grab; z-index:2; }
 /* 손잡이 모양은 그대로, 잡히는 범위만 위아래로 넓게 */
 .sheet .grab::after{ content:""; position:absolute; left:0; right:0; top:-14px; bottom:-18px; }
 .sheet .grab::before{ content:""; width:2.4rem; height:5px; border-radius:3px; background:var(--line); }
-#sheetBody{ flex:1; min-height:0; overflow:auto; padding:0 18px calc(var(--safe-bot) + 18px); overscroll-behavior:contain; }
+#sheetBody{ flex:1; min-height:0; overflow:auto; padding:28px 18px calc(var(--safe-bot) + 18px); overscroll-behavior:contain; }
 
+/* 손잡이 영역 아래로 내용이 잘리지 않고 서서히 사라지게 */
+#sheetBody.scrolled{ -webkit-mask-image:linear-gradient(to bottom,transparent 0,transparent 18px,#000 48px); mask-image:linear-gradient(to bottom,transparent 0,transparent 18px,#000 48px); }
 :root[data-theme="dark"] .sheet{ box-shadow:0 -4px 24px rgba(0,0,0,.4); }
 
 /* 장소 카드 */
@@ -471,3 +473,7 @@ body.care #top *, body.care #fabs, body.care #fabs *{ pointer-events:none !impor
 .logo-pill.quiet .pill-text small{ color:var(--ink2); display:flex; align-items:center; gap:.35rem; }
 .logo-pill.quiet .pill-text small::before{ content:""; width:7px; height:7px; border-radius:50%; background:var(--ok); flex:none; -webkit-text-stroke:0; box-shadow:0 0 0 2px var(--halo); }
 .logo-pill.alert .pill-go{ color:var(--danger); }
+
+/* 스크롤바는 어디서도 보이지 않게 */
+*{ scrollbar-width:none; }
+*::-webkit-scrollbar{ display:none; width:0; height:0; }

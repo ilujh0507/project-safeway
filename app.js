@@ -739,13 +739,13 @@
     sh.classList.toggle('anim', anim !== false && motionOn()); sh.classList.toggle('full', state === 'full');
     sh.style.transform = 'translateY(' + SH.y + 'px)';
     // 절반 상태에서도 카드 안에서 스크롤: 보이는 높이만큼만 스크롤 영역으로
-    $('#sheetBody').style.maxHeight = state === 'full' ? '' : Math.max(0, m.half - 28) + 'px';
+    $('#sheetBody').style.maxHeight = state === 'full' ? '' : m.half + 'px';
   }
   function openSheet(kind, html) {
     const sh = $('#sheet'); const was = sh.classList.contains('open') && S.sheet;
     S.sheet = kind; SH.tok++;
     if (html != null) $('#sheetBody').innerHTML = '<div class="sh-in">' + html + '</div>';
-    $('#sheetBody').scrollTop = 0;
+    $('#sheetBody').scrollTop = 0; $('#sheetBody').classList.remove('scrolled');
     if (!was) { sh.classList.remove('anim'); sh.style.transform = 'translateY(' + $('#app').clientHeight + 'px)'; sh.classList.add('open'); sh.offsetHeight; }
     sh.setAttribute('aria-hidden', 'false'); sheetTo('half');
     $('#fabs').style.opacity = '0'; $('#fabs').style.pointerEvents = 'none';
@@ -761,15 +761,15 @@
     if (S.preview && !S.nav) { S.preview = null; drawRoute(); }
   }
   (function sheetDrag() {
-    const sh = $('#sheet'), grab = sh.querySelector('.grab'); let st = null;
-    grab.addEventListener('pointerdown', e => { if (!S.sheet) return; grab.setPointerCapture(e.pointerId); st = { y0: e.clientY, sy: SH.y, t: Date.now(), last: e.clientY, lt: Date.now(), v: 0, moved: false }; sh.classList.remove('anim'); });
-    grab.addEventListener('pointermove', e => {
+    const sh = $('#sheet'), grab = sh.querySelector('.grab'), body = $('#sheetBody'); let st = null;
+    const begin = y => { st = { y0: y, sy: SH.y, last: y, lt: Date.now(), v: 0, moved: false }; sh.classList.remove('anim'); };
+    const move = cy => {
       if (!st) return; const m = sheetMetrics(); const minY = m.H - (m.canFull ? m.fullH : m.half);
-      let y = st.sy + (e.clientY - st.y0); if (y < minY) y = minY - Math.sqrt(minY - y) * 2; // 위로는 고무줄처럼
-      if (Math.abs(e.clientY - st.y0) > 4) st.moved = true;
-      const now = Date.now(); if (now > st.lt) { st.v = (e.clientY - st.last) / (now - st.lt); st.last = e.clientY; st.lt = now; }
+      let y = st.sy + (cy - st.y0); if (y < minY) y = minY - Math.sqrt(minY - y) * 2; // 위로는 고무줄처럼
+      if (Math.abs(cy - st.y0) > 4) st.moved = true;
+      const now = Date.now(); if (now > st.lt) { st.v = (cy - st.last) / (now - st.lt); st.last = cy; st.lt = now; }
       SH.y = y; sh.style.transform = 'translateY(' + y + 'px)';
-    });
+    };
     const up = () => {
       if (!st) return; const m = sheetMetrics(); const dy = SH.y - st.sy; const v = st.v; const was = SH.state; const moved = st.moved; st = null;
       if (!moved) { sheetTo(was === 'full' ? 'half' : 'full'); return; }
@@ -777,7 +777,22 @@
       else if (dy > 60 || v > 0.5) { if (was === 'full' && SH.y < m.H - m.half + 40) sheetTo('half'); else if (S.sheet === 'nav') sheetTo('half'); else closeSheet(); }
       else sheetTo(was);
     };
+    grab.addEventListener('pointerdown', e => { if (!S.sheet) return; grab.setPointerCapture(e.pointerId); begin(e.clientY); });
+    grab.addEventListener('pointermove', e => move(e.clientY));
     grab.addEventListener('pointerup', up); grab.addEventListener('pointercancel', up);
+    // 목록이 맨 위일 때는 카드 어디서든 아래로 끌면 시트가 내려감
+    let t = null;
+    body.addEventListener('touchstart', e => { t = (S.sheet && e.touches.length === 1) ? { y: e.touches[0].clientY, top: body.scrollTop <= 0, mode: null } : null; }, { passive: true });
+    body.addEventListener('touchmove', e => {
+      if (!t) return; const y = e.touches[0].clientY, dy = y - t.y;
+      if (!t.mode) { if (Math.abs(dy) < 6) return; t.mode = (t.top && dy > 0 && body.scrollTop <= 0) ? 'sheet' : 'scroll'; if (t.mode === 'sheet') begin(y); }
+      if (t.mode !== 'sheet') return;
+      e.preventDefault(); move(y);
+    }, { passive: false });
+    const tend = () => { if (t && t.mode === 'sheet') { if (st) st.moved = true; up(); } t = null; };
+    body.addEventListener('touchend', tend); body.addEventListener('touchcancel', tend);
+    // 스크롤하면 손잡이 아래가 자연스럽게 흐려지도록
+    body.addEventListener('scroll', () => body.classList.toggle('scrolled', body.scrollTop > 2), { passive: true });
     window.addEventListener('resize', () => { if (SH.state) sheetTo(SH.state, false); });
   })();
   let modalLock = false;
