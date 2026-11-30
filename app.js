@@ -9,7 +9,7 @@
   const CONFIG = {
     name: '세이프웨이',
     // 로고: 둥근 바탕 안에 바깥으로 꺾여 나가는 길(화살표)
-    logoSvg: '<svg viewBox="0 0 24 24"><g transform="translate(-.3 .75)"><path d="M5.5 17.5V12A4 4 0 0 1 9.5 8H20"/><path d="M16 4 20 8 16 12"/><circle cx="5.5" cy="17.6" r="1.6" fill="currentColor" stroke="none"/></g></svg>',
+    logoSvg: '<svg viewBox="0 0 24 24"><g transform="translate(0 .55)"><path d="M7.4 19h6.1a3.35 3.35 0 0 0 0-6.7h-2.9a3.65 3.65 0 0 1 0-7.3H17.2"/><path d="M14.2 2 17.2 5 14.2 8"/><circle cx="7.4" cy="19" r="1.7" fill="currentColor" stroke="none"/></g></svg>',
     tiles: 'https://tiles.openfreemap.org/planet',
     glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
     routing: 'https://routing.openstreetmap.de/routed-foot/route/v1/driving/',
@@ -26,10 +26,10 @@
   ];
   // 지도 아이콘: 흰 테두리 동그라미 안에 채워진 흰 아이콘
   const CATS = {
-    shelter: { label: '대피장소', color: '#406EB7', d: 'M12 3.4 3.6 10.3c-.4.3-.6.8-.6 1.3v8.1c0 .6.5 1.1 1.1 1.1h5.1v-5.6h6.8v5.6h5.1c.6 0 1.1-.5 1.1-1.1v-8.1c0-.5-.2-1-.6-1.3z' },
-    fire: { label: '소방서', color: '#F25623', d: 'M12.6 2.2c3.7 4.3 7.4 7 7.4 11.6a8 8 0 0 1-16 0c0-3.4 2-5.9 3.4-7.9.3 2.4 1.3 3.6 2.6 3.8.2-2.7.6-4.9 2.6-7.5z' },
-    hospital: { label: '병원', color: '#2E9B5F', d: 'M9.6 3.5h4.8c.4 0 .7.3.7.7v4.9H20c.4 0 .7.3.7.7v4.8c0 .4-.3.7-.7.7h-4.9V20c0 .4-.3.7-.7.7H9.6c-.4 0-.7-.3-.7-.7v-4.7H4c-.4 0-.7-.3-.7-.7V9.8c0-.4.3-.7.7-.7h4.9V4.2c0-.4.3-.7.7-.7z' },
-    pharmacy: { label: '약국', color: '#8B6CD9', d: 'M7.6 7.4h8.8a4.6 4.6 0 0 1 0 9.2H7.6a4.6 4.6 0 0 1 0-9.2z', rot: -45, line: 'M12 7.4v9.2' }
+    shelter: { label: '대피장소', color: '#2F6FE4', d: 'M12 3.4 3.6 10.3c-.4.3-.6.8-.6 1.3v8.1c0 .6.5 1.1 1.1 1.1h5.1v-5.6h6.8v5.6h5.1c.6 0 1.1-.5 1.1-1.1v-8.1c0-.5-.2-1-.6-1.3z' },
+    fire: { label: '소방서', color: '#F2541B', d: 'M12.6 2.2c3.7 4.3 7.4 7 7.4 11.6a8 8 0 0 1-16 0c0-3.4 2-5.9 3.4-7.9.3 2.4 1.3 3.6 2.6 3.8.2-2.7.6-4.9 2.6-7.5z' },
+    hospital: { label: '병원', color: '#14A356', d: 'M9.6 3.5h4.8c.4 0 .7.3.7.7v4.9H20c.4 0 .7.3.7.7v4.8c0 .4-.3.7-.7.7h-4.9V20c0 .4-.3.7-.7.7H9.6c-.4 0-.7-.3-.7-.7v-4.7H4c-.4 0-.7-.3-.7-.7V9.8c0-.4.3-.7.7-.7h4.9V4.2c0-.4.3-.7.7-.7z' },
+    pharmacy: { label: '약국', color: '#8A55F0', d: 'M7.6 7.4h8.8a4.6 4.6 0 0 1 0 9.2H7.6a4.6 4.6 0 0 1 0-9.2z', rot: -45, line: 'M12 7.4v9.2' }
   };
   function glyphSvg(k) { const v = CATS[k]; return `<svg viewBox="0 0 24 24"><g ${v.rot ? `transform="rotate(${v.rot} 12 12)"` : ''}><path d="${v.d}" fill="#fff"/>${v.line ? `<path d="${v.line}" stroke="${v.color}" stroke-width="1.8" fill="none"/>` : ''}</g></svg>`; }
   const SUBCLASS = { fire: ['fire_station'], hospital: ['hospital'], pharmacy: ['pharmacy'], shelter: ['park', 'school'] };
@@ -162,6 +162,14 @@
     });
   }
   function catExpr() { const m = ['match', ['get', 'subclass']]; Object.entries(SUBCLASS).forEach(([k, arr]) => { m.push(arr, k); }); m.push('none'); return m; }
+  // 서울 시설 목록(축소했을 때 표시용). 서울 밖은 확대했을 때 지도 타일에서 바로 보여요.
+  const PLACES = { fc: { type: 'FeatureCollection', features: [] }, list: [] };
+  fetch('places-seoul.json').then(r => r.json()).then(j => { PLACES.fc = j; PLACES.list = j.features.map(featToPlace).filter(Boolean); if (map && map.getSource('places')) map.getSource('places').setData(j); }).catch(() => { });
+  function farMin() { return S.cat ? 10.5 : 12.5; }
+  function refreshPoi() {
+    ['poi', 'poi-far'].forEach(l => { if (!map.getLayer(l)) return; map.setFilter(l, poiFilter()); map.setLayoutProperty(l, 'icon-allow-overlap', !!S.cat); });
+    if (map.getLayer('poi-far')) map.setLayerZoomRange('poi-far', farMin(), 14);
+  }
   function poiFilter() {
     const subs = S.cat ? SUBCLASS[S.cat] : [].concat(...Object.values(SUBCLASS));
     const f = ['all', ['in', ['get', 'subclass'], ['literal', subs]], ['has', 'name']];
@@ -182,12 +190,13 @@
     map.addLayer({ id: 'route-case', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#fff', 'line-width': 12, 'line-opacity': dark ? .15 : .9 } });
     map.addLayer({ id: 'route-glow', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#F25623', 'line-width': 18, 'line-blur': 10, 'line-opacity': .35 } });
     map.addLayer({ id: 'route', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-width': 7, 'line-gradient': ['interpolate', ['linear'], ['line-progress'], 0, '#F25623', 1, '#406EB7'] } });
-    map.addLayer({ id: 'poi', type: 'symbol', source: 'omt', 'source-layer': 'poi', minzoom: 13, filter: poiFilter(),
-      layout: { 'icon-image': ['concat', 'cat-', catExpr()], 'icon-size': ['interpolate', ['linear'], ['zoom'], 13, .62, 16, .86], 'icon-allow-overlap': false, 'text-field': ['coalesce', ['get', 'name:ko'], ['get', 'name']], 'text-font': ['Noto Sans Regular'], 'text-size': 11.5, 'text-offset': [0, 1.5], 'text-anchor': 'top', 'text-optional': true, 'symbol-sort-key': ['match', ['get', 'subclass'], 'fire_station', 0, 'hospital', 1, 'park', 2, 3] },
-      paint: { 'text-color': dark ? '#C9CCD8' : '#3A3A3A', 'text-halo-color': dark ? '#0E1430' : '#fff', 'text-halo-width': 1.6 } });
-    map.on('click', 'poi', e => { const f = e.features[0]; openPlace(featToPlace(f)); });
-    map.on('mouseenter', 'poi', () => map.getCanvas().style.cursor = 'pointer');
-    map.on('mouseleave', 'poi', () => map.getCanvas().style.cursor = '');
+    // 가까이(14 이상): 지도 타일의 시설 / 멀리(14 미만): 미리 뽑아 둔 서울 시설 목록
+    const symLayout = (sizeStops) => ({ 'icon-image': ['concat', 'cat-', catExpr()], 'icon-size': ['interpolate', ['linear'], ['zoom']].concat(sizeStops), 'icon-allow-overlap': !!S.cat, 'icon-padding': 0, 'text-field': ['step', ['zoom'], '', 13, ['coalesce', ['get', 'name:ko'], ['get', 'name']]], 'text-font': ['Noto Sans Regular'], 'text-size': 11.5, 'text-offset': [0, 1.45], 'text-anchor': 'top', 'text-optional': true, 'symbol-sort-key': ['match', ['get', 'subclass'], 'fire_station', 0, 'hospital', 1, 'park', 2, 3] });
+    const symPaint = { 'text-color': dark ? '#C9CCD8' : '#3A3A3A', 'text-halo-color': dark ? '#0E1430' : '#fff', 'text-halo-width': 1.6 };
+    if (!map.getSource('places')) map.addSource('places', { type: 'geojson', data: PLACES.fc });
+    map.addLayer({ id: 'poi-far', type: 'symbol', source: 'places', minzoom: farMin(), maxzoom: 14, filter: poiFilter(), layout: symLayout([10, .4, 12, .5, 14, .66]), paint: symPaint });
+    map.addLayer({ id: 'poi', type: 'symbol', source: 'omt', 'source-layer': 'poi', minzoom: 14, filter: poiFilter(), layout: symLayout([14, .66, 16, .86]), paint: symPaint });
+    ['poi', 'poi-far'].forEach(l => { map.on('click', l, e => { const f = e.features[0]; openPlace(featToPlace(f)); }); map.on('mouseenter', l, () => map.getCanvas().style.cursor = 'pointer'); map.on('mouseleave', l, () => map.getCanvas().style.cursor = ''); });
     drawIncident(); drawRoute();
   }
   function setMapTheme() {
@@ -203,6 +212,7 @@
     const _ease = map.easeTo.bind(map); map.easeTo = (o, e) => _ease(Object.assign({ easing: spring }, o), e);
     map.on('load', addAppLayers);
     map.on('dragstart', e => { if (e.originalEvent) setCam('free'); });
+    let lmT; map.on('moveend', () => { if (S.sheet === 'list' && S.listBase === 'map' && S.cat) { clearTimeout(lmT); lmT = setTimeout(() => { if (S.sheet === 'list' && S.listBase === 'map' && S.cat) listCat(); }, 150); } });
     map.on('rotate', () => { const b = map.getBearing(); $('#btnCompass').hidden = Math.abs(b) < 2 && S.cam !== 'heading'; $('#btnCompass svg').style.transform = 'rotate(' + (-b) + 'deg)'; });
     map.on('click', e => { const hit = map.queryRenderedFeatures(e.point, { layers: ['poi'] }); if (!hit.length && S.sheet === 'place') closeSheet(); });
     longPress();
@@ -326,12 +336,12 @@
   function fireWhere(inc) { return Plan.floorText(inc.floor) + ' ' + inc.side + ' 구역'; }
   function renderStatus() {
     const pill = $('#statusPill'); const live = S.inc && S.inc.status !== 'out';
-    pill.classList.toggle('alert', !!live);
+    pill.classList.toggle('alert', !!live); pill.classList.toggle('quiet', !S.inc);
     $('#statusTitle').textContent = live ? incText(S.inc) + ' 화재' : (S.inc ? incText(S.inc) + ' 화재 진화' : CONFIG.name);
     $('#statusSub').textContent = live ? fireWhere(S.inc) + ' · ' + hhmm(S.inc.updated) + ' 갱신' : (S.inc ? hhmm(S.inc.updated) + ' 진화 완료 · 출입 통제 중' : '주변 화재 없음');
     if (S.em) renderEm();
   }
-  $('#statusPill').onclick = () => { if (S.inc) openIncidentCard(); else if (S.pos) { setCam('follow'); followCam(true); } };
+  $('#statusPill').onclick = () => { if (S.inc) openIncidentCard(); };
   function openIncidentCard() {
     if (!S.inc) return; const g = incGeo(S.inc), live = S.inc.status !== 'out';
     map.easeTo({ center: g.c, zoom: 16, duration: dur(700) });
@@ -444,6 +454,7 @@
       const pl = featToPlace(f); if (!pl || !pl.cat || seen.has(pl.key)) return; seen.add(pl.key);
       pl.d = dist(c, pl.c); if (pl.d <= radius) out.push(pl);
     });
+    PLACES.list.forEach(p0 => { if (seen.has(p0.key)) return; const d = dist(c, p0.c); if (d <= radius) { seen.add(p0.key); out.push(Object.assign({}, p0, { d })); } });
     return out.sort((a, b) => a.d - b.d);
   }
   function featToPlace(f) {
@@ -645,14 +656,21 @@
   function pinPlace(pl) {
     unpinPlace(true);
     const el = document.createElement('div'); el.className = 'selpin'; el.style.setProperty('--c', CATS[pl.cat].color);
-    el.innerHTML = `<span class="sp-shadow"></span><span class="sp-body">${glyphSvg(pl.cat)}</span><span class="sp-label">${esc(pl.name)}</span>`;
+    el.innerHTML = `<span class="sp-shadow"></span><span class="sp-body">${glyphSvg(pl.cat)}</span><span class="sp-label" data-t="${esc(pl.name)}">${esc(pl.name)}</span>`;
+    el.style.setProperty('--s0', pinScale());
     selMarker = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat(pl.c).addTo(map);
-    if (map.getLayer('poi')) map.setFilter('poi', poiFilter());
+    refreshPoi();
   }
+  // 지도 아이콘(흰 테두리 포함 지름 40px × 확대 단계별 크기)과 핀 몸통(44px)의 비율
+  function pinScale() { const z = map.getZoom(); const st = z >= 14 ? [[14, .66], [16, .86]] : [[10, .4], [12, .5], [14, .66]]; let v = st[0][1]; for (let i = 0; i < st.length - 1; i++) { const [z0, a] = st[i], [z1, b] = st[i + 1]; if (z >= z0 && z <= z1) v = a + (b - a) * (z - z0) / (z1 - z0); else if (z > z1) v = b; } return (40 * v / 44).toFixed(3); }
   function unpinPlace(instant) {
     const m = selMarker; selMarker = null;
-    if (m) { if (instant || !motionOn()) m.remove(); else { m.getElement().classList.add('out'); setTimeout(() => m.remove(), 300); } }
-    if (map && map.getLayer('poi')) setTimeout(() => { if (!selMarker) map.setFilter('poi', poiFilter()); }, instant ? 0 : 160);
+    if (!m) { if (map && map.getLayer('poi')) refreshPoi(); return; }
+    if (instant || !motionOn()) { m.remove(); refreshPoi(); return; }
+    const el = m.getElement(); el.style.setProperty('--s0', pinScale()); el.classList.add('out');
+    // 동그라미로 돌아온 순간 지도 아이콘을 되살리고, 아이콘이 다 나타난 뒤 핀을 치운다
+    setTimeout(() => { if (!selMarker) refreshPoi(); }, 300);
+    setTimeout(() => m.remove(), 560);
   }
   function openPlace(pl) {
     if (!pl) return; S.selPlace = pl; pinPlace(pl);
@@ -683,17 +701,25 @@
   document.querySelectorAll('#chips .chip').forEach(ch => ch.onclick = () => {
     const c = ch.dataset.cat; S.cat = S.cat === c ? null : c;
     document.querySelectorAll('#chips .chip').forEach(x => x.classList.toggle('on', x.dataset.cat === S.cat));
-    if (map.getLayer('poi')) map.setFilter('poi', poiFilter());
+    refreshPoi();
     if (S.cat) setTimeout(listCat, 250); else closeSheet();
   });
+  S.listBase = 'me';
   function listCat() {
-    const ctr = S.pos ? S.pos.c : map.getCenter().toArray();
-    const all = placesAround(ctr, 3000).filter(p => p.cat === S.cat).slice(0, 12);
+    const useMe = S.listBase === 'me' && S.pos;
+    const ctr = useMe ? S.pos.c : map.getCenter().toArray();
+    let all = placesAround(ctr, 3000).filter(p => p.cat === S.cat);
+    if (!useMe) { const bb = map.getBounds(); all = all.filter(p => bb.contains(p.c)); }
+    all = all.slice(0, 20);
     const g = S.inc && S.inc.status !== 'out' ? incGeo(S.inc) : null;
-    openSheet('list', `<h4>가까운 ${CATS[S.cat].label}</h4><div class="muted" style="font-size:.82rem">${S.pos ? '내 위치 기준' : '지도 가운데 기준'} · 가까운 순</div>
-      <div class="list">${all.length ? all.map((p, i) => `<button class="row" data-i="${i}"><span class="ic" style="background:${CATS[p.cat].color}">${glyphSvg(p.cat)}</span><span class="tx"><b>${esc(p.name)}</b><small>${g && dist(p.c, g.c) <= g.cautionR ? '통제 구역 안 · ' : ''}도보 ${fmtMin(p.d)}</small></span><span class="rt">${fmtDist(p.d)}</span></button>`).join('') : '<div class="note">' + IC.info + '<span>지도를 조금 움직이거나 확대하면 주변 장소를 더 찾을 수 있어요.</span></div>'}</div>`);
+    const body = `<div class="list-head"><h4>가까운 ${CATS[S.cat].label}</h4><div class="basis" id="basis"><button data-b="me" class="${S.listBase === 'me' ? 'on' : ''}">내 위치 기준</button><button data-b="map" class="${S.listBase === 'map' ? 'on' : ''}">현재 지도 기준</button></div></div>
+      <div class="muted" style="font-size:.82rem">${useMe ? '내 위치에서 가까운 순' : (S.listBase === 'me' ? '위치를 찾지 못해 지도 가운데에서 가까운 순' : '지금 화면 안, 가운데에서 가까운 순')}</div>
+      <div class="list">${all.length ? all.map((p, i) => `<button class="row" data-i="${i}"><span class="ic" style="background:${CATS[p.cat].color}">${glyphSvg(p.cat)}</span><span class="tx"><b>${esc(p.name)}</b><small>${g && dist(p.c, g.c) <= g.cautionR ? '통제 구역 안 · ' : ''}${S.pos ? '도보 ' + fmtMin(dist(S.pos.c, p.c)) : ''}</small></span><span class="rt">${fmtDist(S.pos ? dist(S.pos.c, p.c) : p.d)}</span></button>`).join('') : '<div class="note">' + IC.info + '<span>' + (useMe ? '근처에서 찾지 못했어요. ' : '이 화면 안에는 없어요. ') + '지도를 움직이거나 축소해 보세요.</span></div>'}</div>`;
+    if (S.sheet === 'list') { $('#sheetBody').innerHTML = '<div class="sh-in">' + body + '</div>'; sheetTo(SH.state || 'half'); } else openSheet('list', body);
+    document.querySelectorAll('#basis button').forEach(b => b.onclick = () => { S.listBase = b.dataset.b; listCat(); });
     document.querySelectorAll('#sheetBody .row').forEach(b => b.onclick = () => { const p = all[+b.dataset.i]; map.jumpTo({ zoom: Math.max(map.getZoom(), 16.5) }); openPlace(p); });
   }
+
 
   /* ================= 시트 · 모달 · 토스트 ================= */
   // 하단 시트: 열면 화면 절반까지(내용이 짧으면 내용만큼), 손잡이를 끌어 올리면 화면 위까지
@@ -712,6 +738,8 @@
     sh.style.height = m.fullH + 'px';
     sh.classList.toggle('anim', anim !== false && motionOn()); sh.classList.toggle('full', state === 'full');
     sh.style.transform = 'translateY(' + SH.y + 'px)';
+    // 절반 상태에서도 카드 안에서 스크롤: 보이는 높이만큼만 스크롤 영역으로
+    $('#sheetBody').style.maxHeight = state === 'full' ? '' : Math.max(0, m.half - 28) + 'px';
   }
   function openSheet(kind, html) {
     const sh = $('#sheet'); const was = sh.classList.contains('open') && S.sheet;
@@ -1085,7 +1113,7 @@
         ${S.cases[0] ? `<button class="setrow" id="myCase"><span class="ic">${IC.doc}</span><span class="tx"><b>내 접수번호</b><small>${esc(S.cases[0].no)}</small></span></button>` : ''}
         <button class="setrow" id="devRow"><span class="ic">${IC.code}</span><span class="tx"><b>개발자 모드</b><small>${S.set.dev ? '켜짐' : '꺼짐'}</small></span><span class="switch ${S.set.dev ? 'on' : ''}"></span></button>
         ${S.set.dev ? `<button class="btn dark full" id="devOpen" style="margin-top:4px">시연 설정</button>` : ''}
-        <div class="ver">${CONFIG.name} 1.1</div>`;
+        <div class="ver">${CONFIG.name} 1.2</div>`;
       document.querySelectorAll('#setBody .segc').forEach(sg => sg.querySelectorAll('button').forEach(b => b.onclick = () => { S.set[sg.dataset.k] = b.dataset.v; saveSet(); applyLook(); draw(); }));
       $('#fsSys').onclick = () => { S.set.fs = S.set.fs === 'system' ? 'm' : 'system'; saveSet(); applyLook(); draw(); };
       $('#vcSw').onclick = () => { S.set.voice = !S.set.voice; saveSet(); renderVoiceBtn(); draw(); };
