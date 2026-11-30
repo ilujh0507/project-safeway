@@ -266,10 +266,13 @@
   /* ================= 위치 ================= */
   let watchId = null, simTimer = null;
   const geoListeners = [];
-  function simCenter() { const p = PRESETS[S.set.preset] || PRESETS[0]; return centroid(p.ring); }
+  // 자동 이동 시연의 기준 건물: 지정 건물이면 그 건물, 아니면 '지금 있는 건물 찾기'로 찾은 건물
+  function simAnchor() { return S.set.fireAt === 'pick' ? presetBuilding(S.set.preset) : (S.set.hereB || null); }
+  function simCenter() { const b = simAnchor(); return b ? (b.center || centroid(b.ring)) : (S.set.hereC || CONFIG.home); }
   function presetBuilding(i) { const p = PRESETS[i]; return Object.assign({}, p, { center: centroid(p.ring) }); }
   function simStartPoint() {
-    const b = presetBuilding(S.set.preset); const g = incGeo(S.inc && S.inc.b.id === b.id ? S.inc : { b: b });
+    const b = simAnchor(); if (!b) return S.set.hereC || CONFIG.home; if (!b.center) b.center = centroid(b.ring);
+    const g = incGeo(S.inc && S.inc.b.id === b.id ? S.inc : { b: b });
     if (S.set.start === 'inside') return b.center;
     if (S.set.start === 'danger') return offset(b.center, Math.min(g.bR + 45, g.cautionR - 15), 200);
     return offset(b.center, g.cautionR + 140, 200);
@@ -303,7 +306,7 @@
       const fn = (p, err) => { if (err) { finish(best); return; } if (!best || p.acc < best.acc) best = p; const a = $('#accTxt'); if (a) a.textContent = '정확도 약 ' + Math.round(p.acc) + 'm'; if (p.acc <= 50) setTimeout(() => finish(best), S.set.loc === 'sim' ? 900 : 300); };
       geoListeners.push(fn);
       const t1 = setTimeout(() => finish(best), 10000);
-      modal(`<div class="loading-dot"><i></i></div><h3>위치를 찾고 있어요</h3><p>주변 화재 정보와 맞춰 볼게요. 잠시만 기다려 주세요.</p><div class="acc" id="accTxt">신호를 기다리는 중</div><div class="btns"><button class="btn light" id="skipLoc" style="opacity:0">위치 없이 계속</button></div>`, { lock: true });
+      modal(`<div class="locpop"><div class="loading-dot"><i></i></div><h3>위치를 찾고 있어요</h3><p>주변 화재 정보와 맞춰 볼게요.<br>잠시만 기다려 주세요.</p><div class="acc" id="accTxt">신호를 기다리는 중</div><div class="btns"><button class="btn light" id="skipLoc" style="opacity:0">위치 없이 계속</button></div></div>`, { lock: true });
       setTimeout(() => { const b = $('#skipLoc'); if (b) { b.style.opacity = 1; b.onclick = () => finish(best); } }, 4000);
       startGeo();
     });
@@ -822,7 +825,9 @@
   function modal(html, o) { o = o || {}; modalLock = !!o.lock; $('#modalCard').innerHTML = html; const m = $('#modal'); show(m); m.style.animation = 'none'; $('#modalCard').style.animation = 'none'; m.offsetHeight; m.style.animation = ''; $('#modalCard').style.animation = ''; }
   function closeModal() { modalLock = false; const m = $('#modal'); if (m.hidden) return; leave(m); }
   $('#modal').onclick = e => { if (e.target.id === 'modal' && !modalLock) closeModal(); };
-  let toastT; function toast(t) { const el = $('#toast'); el.textContent = t; show(el); el.style.animation = 'none'; el.offsetHeight; el.style.animation = ''; clearTimeout(toastT); toastT = setTimeout(() => leave(el), 2400); }
+  // 아래쪽 안내(bottom): 잠시 뒤 또는 화면 아무 데나 누르면 사라짐
+  document.addEventListener('pointerdown', () => { const el = $('#toast'); if (el && !el.hidden && Date.now() - (el._at || 0) > 250) { clearTimeout(toastT); leave(el); } }, true);
+  let toastT; function toast(t, o) { const el = $('#toast'); el.textContent = t; el.classList.toggle('bottom', !!(o && o.bottom)); el._at = Date.now(); show(el); el.style.animation = 'none'; el.offsetHeight; el.style.animation = ''; clearTimeout(toastT); toastT = setTimeout(() => leave(el), 2400); }
 
   /* ================= 탭 ================= */
   document.querySelectorAll('#tabbar .tab').forEach(t => t.onclick = () => setTab(t.dataset.tab));
@@ -894,7 +899,7 @@
   let layerHideT = null;
   function openLayer(html, onClose) {
     const el = $('#layer'); if (layerHideT) { clearTimeout(layerHideT); layerHideT = null; el.hidden = true; }
-    if (!el.hidden) layerStack.push({ html: el.innerHTML, onClose: el._onClose, scroll: (el.querySelector('.lbody') || {}).scrollTop, rebind: el._redraw });
+    if (!el.hidden) { layerStack.push({ html: el.innerHTML, onClose: el._onClose, scroll: (el.querySelector('.lbody') || {}).scrollTop, rebind: el._redraw }); layerGhost(el, 'under'); }
     el._redraw = null;
     el.innerHTML = html; el.hidden = false; el.classList.remove('out', 'pop'); el._onClose = onClose; el.style.animation = 'none'; el.offsetHeight; el.style.animation = '';
     el.querySelectorAll('[data-close]').forEach(b => b.onclick = closeLayer);
@@ -902,9 +907,19 @@
   }
   function closeLayer() {
     const el = $('#layer'); const cb = el._onClose;
-    if (layerStack.length) { const p = layerStack.pop(); el.innerHTML = p.html; el.classList.remove('pop'); el.offsetHeight; if (motionOn()) el.classList.add('pop'); el._onClose = p.onClose; el.querySelectorAll('[data-close]').forEach(b => b.onclick = closeLayer); el._redraw = p.rebind || null; if (p.rebind) p.rebind(); const lb = el.querySelector('.lbody'); if (lb && p.scroll) lb.scrollTop = p.scroll; if (cb) cb(); if (el._rebind) el._rebind(); return; }
+    if (layerStack.length) { const p = layerStack.pop(); layerGhost(el, 'over'); el.innerHTML = p.html; el.classList.remove('pop'); el.offsetHeight; if (motionOn()) el.classList.add('pop'); el._onClose = p.onClose; el.querySelectorAll('[data-close]').forEach(b => b.onclick = closeLayer); el._redraw = p.rebind || null; if (p.rebind) p.rebind(); const lb = el.querySelector('.lbody'); if (lb && p.scroll) lb.scrollTop = p.scroll; if (cb) cb(); if (el._rebind) el._rebind(); return; }
     el.classList.add('out'); layerHideT = setTimeout(() => { layerHideT = null; el.hidden = true; el.classList.remove('out'); el.innerHTML = ''; }, motionOn() ? 480 : 0);
     if (cb) cb();
+  }
+  // 화면이 쌓이는 느낌: 이전 화면의 복사본을 잠깐 아래(열 때) 또는 위(닫을 때)에 두고 밀어낸다
+  function layerGhost(el, where) {
+    if (!motionOn()) return;
+    const sc = (el.querySelector('.lbody') || {}).scrollTop || 0;
+    const g = el.cloneNode(true); g.removeAttribute('id'); g.querySelectorAll('[id]').forEach(x => x.removeAttribute('id'));
+    g.classList.remove('pop', 'out'); g.classList.add('ghost', where); g.style.animation = '';
+    el.parentNode.insertBefore(g, where === 'under' ? el : el.nextSibling);
+    const lb = g.querySelector('.lbody'); if (lb) lb.scrollTop = sc;
+    setTimeout(() => g.remove(), 560);
   }
   function replaceLayer(html, onClose) { const el = $('#layer'); el.innerHTML = html; el._onClose = onClose; el.querySelectorAll('[data-close]').forEach(b => b.onclick = closeLayer); return el; }
 
@@ -936,11 +951,10 @@
     const el = $('#care');
     if (!S.auth) {
       el.innerHTML = `<div class="intro"><div class="phead"><span class="logo" data-logo></span></div>
-        <div class="h1" style="margin-top:1.6rem">대피 후에도<br>곁에 있을게요</div>
+        <div class="h1">대피 후에도<br>곁에 있을게요</div>
         <p class="lead">두고 온 물건, 몸과 마음, 받을 수 있는 보상까지 한 곳에서 도와드려요.</p>
         <div class="statcard"><div class="cols"><div><div class="n">6</div><div class="l">지원 항목</div></div><div><div class="n">5분</div><div class="l">신청 시간</div></div><div><div class="n o">3년</div><div class="l">보상 청구 기한</div></div></div>
         <div class="pl2">${IC.shield}<span>시민안전보험에 자동으로 가입돼 있어요. 상담과 안내는 무료예요.</span></div></div>
-        <div class="helps">${WORRY.map(w => `<div class="help ${w.c}"><span class="hi">${w.ic}</span><span>${w.t}</span></div>`).join('')}</div>
         <div class="intro-go"><button class="cta" id="c-auth"><span><b>간편인증으로 시작</b><small>PASS, 카카오, 네이버, 토스</small></span><span class="go">${IC.arrow}</span></button></div></div>`;
       $('#c-auth').onclick = authFlow; fillLogos(); return;
     }
@@ -956,7 +970,7 @@
     } else {
       h += `<button class="cta" id="c-new"><span><b>지원 신청하기</b><small>걱정되는 것만 고르면 돼요</small></span><span class="go">${IC.arrow}</span></button>`;
     }
-    h += `<div class="grid2" style="margin-top:10px"><button class="minicard" id="c-new2"><div class="n">${IC.pen}</div><b>새로 신청</b><div class="l">다른 걱정이 생겼다면</div></button><button class="minicard dark" id="c-docs"><div class="n">${IC.doc}</div><b>서류 제출</b><div class="l">필요한 서류 올리기</div></button></div>`;
+    h += `<div class="grid2" style="margin-top:10px"><button class="minicard" id="c-new2"><div class="n">${IC.pen}</div><b>새로 신청</b><div class="l">다른 걱정이 생겼다면</div></button><button class="minicard dark ${S.cases.length ? '' : 'off'}" id="c-docs"><div class="n">${IC.doc}</div><b>서류 제출</b><div class="l">필요한 서류 올리기</div></button></div>`;
     h += `<div class="sec">내 신청 <span class="muted" style="font-size:.8rem">${S.cases.length}건</span></div>`;
     h += S.cases.length ? S.cases.map((c, i) => `<button class="case" data-i="${i}"><div class="k">${STEPS[stepIndex(c)]}${c.state === 'more' ? '<i class="sep"></i>서류 보완' : ''}${c.state === 'closed' ? '<i class="sep"></i>안내 마침' : ''}</div><div class="t"><span>${esc(c.place)}</span><span>${esc(c.no.slice(-4))}</span></div><div class="s">${esc(c.worries.map(w => WORRY.find(x => x.k === w).t).join(', '))}<i class="sep"></i>${ymd(c.created)}</div></button>`).join('') : `<div class="note">${IC.info}<span>아직 신청한 내역이 없어요.</span></div>`;
     h += `<div class="sec">도움이 되는 곳</div>
@@ -964,7 +978,7 @@
       <button class="setrow" id="c-logout"><span class="ic">${IC.exit}</span><span class="tx"><b>로그아웃</b><small>${esc(S.auth.method)}로 인증됨</small></span></button>`;
     el.innerHTML = h;
     const nw = () => applyFlow(); if ($('#c-new')) $('#c-new').onclick = nw; $('#c-new2').onclick = nw;
-    $('#c-docs').onclick = () => { if (cur) docsLayer(cur); else applyFlow(); };
+    $('#c-docs').onclick = () => { if (cur) docsLayer(cur); else toast('지원을 먼저 신청해 주세요', { bottom: true }); };
     if ($('#c-cur')) $('#c-cur').onclick = () => statusLayer(cur);
     if ($('#c-todo')) $('#c-todo').onclick = () => doTodo(cur);
     document.querySelectorAll('#care .case').forEach(b => b.onclick = () => statusLayer(S.cases[+b.dataset.i]));
@@ -981,40 +995,63 @@
   }
   function doTodo(c) { const sg = (c.signs || []).find(s => !s.done); if (sg) return signLayer(c, sg); docsLayer(c); }
 
+  const PROV = {
+    PASS: { sub: '통신사 PASS 앱', app: 'PASS 앱', cls: 'p-pass', mark: 'PASS', title: 'PASS로 본인확인', push: '[PASS] 세이프웨이 본인확인 요청이 왔어요. 눌러서 확인해 주세요.' },
+    카카오: { sub: '카카오톡 인증서', app: '카카오톡', cls: 'p-kakao', mark: 'kakao', title: '카카오 인증서로<br>본인확인', push: '[카카오 인증서] 세이프웨이에서 본인확인을 요청했어요.' },
+    네이버: { sub: '네이버 인증서', app: '네이버 앱', cls: 'p-naver', mark: 'NAVER', title: '네이버 인증서로<br>본인확인', push: '[네이버 인증서] 세이프웨이 본인확인 요청이 도착했어요.' },
+    토스: { sub: '토스 인증서', app: '토스 앱', cls: 'p-toss', mark: 'toss', title: '토스 인증서로<br>본인확인할게요', push: '[토스] 세이프웨이 본인확인 요청. 확인을 눌러 주세요.' }
+  };
   function authFlow() {
     const st = { method: null };
-    openLayer(`<div class="lhead"><button class="back" data-close>${IC.back}</button><div class="t">본인인증</div></div><div class="lbody" id="au"></div><div class="lfoot"><button class="btn dark full" id="auNext" disabled>다음</button></div>`);
-    const draw = () => {
+    openLayer(`<div class="lhead"><button class="back" id="auBack">${IC.back}</button><div class="t">본인인증</div></div><div class="lbody"><div id="au"></div></div><div class="lfoot"><button class="btn dark full" id="auNext" disabled>다음</button></div>`);
+    let step = 0;
+    $('#auBack').onclick = () => { if (step === 0) closeLayer(); else { stepAnim($('#au'), -1); step = 0; pick(); } };
+    const nx = () => $('#auNext');
+    const pick = () => {
+      $('#layer .lfoot').className = 'lfoot'; nx().className = 'btn dark full'; nx().textContent = '다음'; nx().disabled = !st.method;
       $('#au').innerHTML = `<div class="h2">어떤 방법으로<br>인증할까요?</div><p class="lead">회원가입 없이 이미 쓰는 인증으로 확인해요.</p>
-        ${[['PASS', '통신사 PASS 앱'], ['카카오', '카카오톡 인증서'], ['네이버', '네이버 인증서'], ['토스', '토스 인증서']].map(([k, s]) => `<button class="opt ${st.method === k ? 'on' : ''}" data-m="${k}"><span class="ic"><b style="font-size:.78rem">${k.slice(0, 2)}</b></span><span><b>${k}</b><small>${s}</small></span></button>`).join('')}`;
-      document.querySelectorAll('#au .opt').forEach(b => b.onclick = () => { st.method = b.dataset.m; draw(); $('#auNext').disabled = false; });
+        ${Object.entries(PROV).map(([k, p]) => `<button class="opt ${st.method === k ? 'on' : ''}" data-m="${k}"><span class="ic pm ${p.cls}"><b>${p.mark}</b></span><span><b>${k}</b><small>${p.sub}</small></span></button>`).join('')}`;
+      document.querySelectorAll('#au .opt').forEach(b => b.onclick = () => { st.method = b.dataset.m; document.querySelectorAll('#au .opt').forEach(x => x.classList.toggle('on', x === b)); nx().disabled = false; });
+      nx().onclick = form;
     };
-    draw();
-    $('#auNext').onclick = () => {
-      $('#au').innerHTML = `<div class="h2">${st.method} 인증</div><p class="lead">입력한 정보로 ${st.method} 앱에 인증 요청을 보내요.</p>
+    // 간편인증은 실제로도 아이디·비밀번호 대신 이름·생년월일·휴대폰을 넣고 그 앱에서 확인 버튼을 누르는 방식
+    const form = () => {
+      const p = PROV[st.method]; stepAnim($('#au'), 1); step = 1;
+      $('#au').innerHTML = `<div class="prov ${p.cls}"><div class="pv-mark">${p.mark}</div><div class="h2">${p.title}</div><p class="lead">입력한 정보로 ${p.app}에 인증 요청을 보내요.</p>
         <div class="field"><label>이름</label><input class="inp" id="auName" autocomplete="name"></div>
         <div class="field"><label>생년월일 8자리</label><input class="inp" id="auBirth" inputmode="numeric" maxlength="8" placeholder="19990101"></div>
-        <div class="field"><label>휴대폰 번호</label><input class="inp" id="auTel" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000"></div>`;
-      const chk = () => { $('#auNext').disabled = !($('#auName').value.trim().length > 1 && $('#auBirth').value.length === 8 && $('#auTel').value.replace(/\D/g, '').length >= 10); };
-      ['auName', 'auBirth', 'auTel'].forEach(i => $('#' + i).oninput = chk); chk();
-      $('#auNext').textContent = '인증 요청';
-      $('#auNext').onclick = async () => {
-        const name = $('#auName').value.trim(), tel = $('#auTel').value;
-        $('#au').innerHTML = `<div style="text-align:center;padding-top:3rem"><div class="loading-dot" style="margin:0 auto 18px"><i></i></div><div class="h2">${st.method} 앱에서<br>인증을 마쳐 주세요</div><p class="lead">알림이 오지 않으면 앱을 직접 열어 주세요.</p></div>`;
-        $('#auNext').disabled = true; $('#auNext').textContent = '인증 확인 중';
-        await wait(1800);
+        <div class="field"><label>휴대폰 번호</label><input class="inp" id="auTel" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000"></div>
+        <label class="pv-agree"><input type="checkbox" id="auOk"><span>본인확인을 위한 개인정보 이용에 동의해요</span></label></div>`;
+      $('#layer .lfoot').className = 'lfoot ' + p.cls; nx().className = 'btn full pv-btn'; nx().textContent = '인증 요청';
+      const chk = () => { nx().disabled = !($('#auName').value.trim().length > 1 && $('#auBirth').value.length === 8 && $('#auTel').value.replace(/\D/g, '').length >= 10 && $('#auOk').checked); };
+      ['auName', 'auBirth', 'auTel', 'auOk'].forEach(i => { $('#' + i).oninput = chk; $('#' + i).onchange = chk; }); chk();
+      nx().onclick = async () => {
+        const name = $('#auName').value.trim(), tel = $('#auTel').value; stepAnim($('#au'), 1); step = 2;
+        $('#au').innerHTML = `<div class="prov ${p.cls} pv-wait"><div class="pv-mark">${p.mark}</div><div class="loading-dot"><i></i></div><div class="h2">${p.app}에서<br>인증을 마쳐 주세요</div><p class="lead">휴대폰으로 온 알림을 눌러 확인하면 돼요.</p><div class="pv-push"><b>${p.app}</b><span>${p.push}</span></div></div>`;
+        nx().disabled = true; nx().textContent = '인증 확인 중';
+        await wait(2200); if (step !== 2) return;
         S.auth = { name, tel, method: st.method, at: Date.now() }; LS.set('auth', S.auth);
         closeLayer(); renderCare(); toast(name + '님, 인증됐어요');
       };
     };
+    pick();
   }
-
+  // 단계가 넘어갈 때도 화면이 쌓이듯: 앞으로는 새 단계가 오른쪽에서 덮고, 뒤로는 지금 단계가 오른쪽으로 빠짐
+  function stepAnim(el, dir) {
+    if (!motionOn() || !el) return;
+    const host = el.parentNode; const r = el.getBoundingClientRect(), hr = host.getBoundingClientRect();
+    const g = el.cloneNode(true); g.removeAttribute('id'); g.querySelectorAll('[id]').forEach(x => x.removeAttribute('id'));
+    g.className = 'step-ghost ' + (dir > 0 ? 'under' : 'over'); g.style.cssText = `top:${r.top - hr.top + host.scrollTop}px;left:${r.left - hr.left}px;width:${r.width}px`;
+    if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
+    host.appendChild(g); el.classList.remove('step-in', 'step-back'); el.offsetWidth; el.classList.add(dir > 0 ? 'step-in' : 'step-back');
+    setTimeout(() => { g.remove(); el.classList.remove('step-in', 'step-back'); }, 560);
+  }
   function applyFlow() {
     if (!S.auth) { authFlow(); return; }
     const st = { step: 0, worries: [], items: '', method: null, docs: [], signs: [] };
     const N = 5;
     openLayer(`<div class="lhead"><button class="back" id="apBack">${IC.back}</button><div class="t">지원 신청</div></div><div class="lbody"><div class="steps-dots" id="apDots"></div><div id="ap"></div></div><div class="lfoot"><button class="btn dark full" id="apNext">다음</button></div>`);
-    $('#apBack').onclick = () => { if (st.step === 0) closeLayer(); else { st.step--; draw(); } };
+    $('#apBack').onclick = () => { if (st.step === 0) closeLayer(); else { stepAnim($('#ap'), -1); st.step--; draw(); } };
     function draw() {
       $('#apDots').innerHTML = Array.from({ length: N }, (_, i) => `<i class="${i <= st.step ? 'on' : ''}"></i>`).join('');
       const nx = $('#apNext'); nx.disabled = false; nx.textContent = '다음';
@@ -1058,7 +1095,7 @@
     }
     $('#apNext').onclick = () => {
       if (st.step === 3 && st._pad && st._pad.has()) { st.signs.forEach(s => s.done = true); st.sig = st._pad.data(); }
-      if (st.step < N - 1) { st.step++; draw(); $('#layer .lbody').scrollTop = 0; return; }
+      if (st.step < N - 1) { stepAnim($('#ap'), 1); st.step++; draw(); $('#layer .lbody').scrollTop = 0; return; }
       const inc = S.inc || { b: { name: '최근 화재 건물' }, id: 'none', started: Date.now() };
       const c = { no: 'SW-' + new Date().toISOString().slice(2, 10).replace(/-/g, '') + '-' + String(hashStr(Date.now() + '') % 10000).padStart(4, '0'), created: Date.now(), place: inc.b.short || inc.b.name, incId: inc.id, fireAt: inc.started, worries: st.worries, items: st.items, method: st.method, docs: st.docs, signs: st.signs, state: 'recv', log: [{ s: 'recv', t: Date.now() }], manager: '김서연 매니저' };
       S.cases.unshift(c); saveCases(); closeLayer(); renderCare(); statusLayer(c);
@@ -1151,14 +1188,14 @@
       $('#setBody').innerHTML = `<div class="h2" style="margin-bottom:1rem">설정</div>
         <div class="setgroup"><div class="lbl">화면</div>${seg('theme', [['system', '시스템'], ['light', '라이트'], ['dark', '다크']])}</div>
         <div class="setgroup"><div class="lbl">애니메이션</div>${seg('motion', [['system', '시스템'], ['on', '켜기'], ['off', '끄기']])}</div>
-        <div class="setgroup"><div class="lbl">글자 크기 <small>${S.set.fs === 'system' ? '시스템 설정을 따름' : ''}</small></div>${seg('fs', [['xs', '더 작게'], ['s', '작게'], ['m', '보통'], ['l', '크게'], ['xl', '더 크게']])}<div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px"><span class="muted" style="font-size:.85rem">시스템 설정 따르기</span><button class="switch ${S.set.fs === 'system' ? 'on' : ''}" id="fsSys"></button></div><div class="fsprev">엘리베이터 대신 계단으로 대피하세요.</div></div>
+        <div class="setgroup"><div class="lbl">글자 크기</div><div class="fsprev"><b>글자가 이 크기로 표시돼요.</b><span>엘리베이터 대신 계단으로 대피하세요.</span></div>${seg('fs', [['xs', '더 작게'], ['s', '작게'], ['m', '보통'], ['l', '크게'], ['xl', '더 크게']])}<div class="lbl" style="margin:16px 0 0">시스템 설정 따르기 <button class="switch ${S.set.fs === 'system' ? 'on' : ''}" id="fsSys"></button></div></div>
         <div class="setgroup"><div class="lbl">음성 안내 <button class="switch ${S.set.voice ? 'on' : ''}" id="vcSw"></button></div><div class="muted" style="font-size:.85rem">길 안내 중 갈림길과 안전 구역 진입을 소리로 알려드려요.</div></div>
         <button class="setrow" id="locInfo"><span class="ic">${IC.pin}</span><span class="tx"><b>위치 권한</b><small>${geoError === 'denied' ? '허용되지 않음<i class="sep"></i>브라우저 설정에서 허용해 주세요' : (S.pos ? '사용 중<i class="sep"></i>정확도 약 ' + Math.round(S.pos.acc) + 'm' : '아직 확인 전')}</small></span></button>
         ${S.cases[0] ? `<button class="setrow" id="myCase"><span class="ic">${IC.doc}</span><span class="tx"><b>내 접수번호</b><small>${esc(S.cases[0].no)}</small></span></button>` : ''}
         <button class="setrow" id="devRow"><span class="ic">${IC.code}</span><span class="tx"><b>개발자 모드</b><small>${S.set.dev ? '켜짐' : '꺼짐'}</small></span><span class="switch ${S.set.dev ? 'on' : ''}"></span></button>
         ${S.set.dev ? `<button class="btn dark full" id="devOpen" style="margin-top:4px">시연 설정</button>` : ''}
-        <div class="ver">${CONFIG.name} 1.4</div>`;
-      document.querySelectorAll('#setBody .segc').forEach(sg => sg.querySelectorAll('button').forEach(b => b.onclick = () => { S.set[sg.dataset.k] = b.dataset.v; saveSet(); applyLook(); draw(); }));
+        <div class="ver">${CONFIG.name} 1.5</div>`;
+      document.querySelectorAll('#setBody .segc').forEach(sg => sg.querySelectorAll('button').forEach(b => b.onclick = () => segSlide(sg, b, () => { S.set[sg.dataset.k] = b.dataset.v; saveSet(); applyLook(); draw(); })));
       const flip = (el, fn) => { el.classList.toggle('on'); setTimeout(fn, motionOn() ? 240 : 0); };
       $('#fsSys').onclick = e => flip(e.currentTarget, () => { S.set.fs = S.set.fs === 'system' ? 'm' : 'system'; saveSet(); applyLook(); draw(); });
       $('#vcSw').onclick = e => flip(e.currentTarget, () => { S.set.voice = !S.set.voice; saveSet(); renderVoiceBtn(); draw(); });
@@ -1177,28 +1214,34 @@
   /* ================= 개발자 모드 · 시연 설정 ================= */
   function openDev() {
     openLayer(`<div class="lhead"><button class="back" data-close>${IC.back}</button><div class="t">시연 설정</div></div><div class="lbody" id="devBody"></div>`);
+    let finding = false;
     const draw = () => {
       // 다시 그려도 세로·가로 스크롤 위치는 그대로
-      const body = $('#devBody'); const keepTop = body.scrollTop; const keepX = [...body.querySelectorAll('.seg,.segc')].map(e => e.scrollLeft);
+      const body = $('#devBody'); if (!body) return; const keepTop = body.scrollTop; const keepX = [...body.querySelectorAll('.seg,.segc')].map(e => e.scrollLeft);
       const seg = (k, opts) => `<div class="segc" data-k="${k}">${opts.map(([v, t]) => `<button data-v="${v}" class="${String(S.set[k]) === String(v) ? 'on' : ''}">${t}</button>`).join('')}</div>`;
       S.set.side = S.set.side || '동쪽'; S.set.fireAt = S.set.fireAt || 'here';
       const inc = S.inc; const live = inc && inc.status !== 'out';
-      const usePreset = S.set.fireAt === 'pick' || S.set.loc === 'sim';
-      const tb = live ? inc.b : (usePreset ? presetBuilding(S.set.preset) : null);
+      const auto = S.set.loc === 'sim', pick = S.set.fireAt === 'pick';
+      const tb = live ? inc.b : (pick ? presetBuilding(S.set.preset) : (S.set.hereB || null));
       const floors = tb ? Plan.floorsOf(tb) : [];
       const curFloor = live ? inc.floor : (floors.indexOf(S.set.ffloor) >= 0 ? S.set.ffloor : (tb ? pickFloor(tb) : null));
       const lbl = (t, extra) => `<div class="lbl" style="margin-top:16px">${t}${extra || ''}</div>`;
       body.innerHTML = `
-        <div class="setgroup"><div class="lbl">내 위치</div>${seg('loc', [['device', '현재 GPS'], ['sim', '지정 위치']])}</div>
+        <div class="setgroup"><div class="lbl">내 위치</div>${seg('loc', [['device', 'GPS 사용'], ['sim', '자동 이동']])}
+          <div class="muted dv-note">${auto ? '대피 길 안내를 시작하면 경로를 따라 저절로 걸어가요.' : '휴대폰을 들고 직접 걸으면 그 위치대로 안내해요.'}</div>
+          ${auto ? lbl('이동 속도') + seg('speed', [[1, '1배'], [3, '3배'], [6, '6배']]) : ''}
+        </div>
         <div class="setgroup"><div class="lbl">화재 <small>${live ? '진행 중<i class="sep"></i>' + esc(inc.b.short || inc.b.name) + ' ' + esc(fireWhere(inc)) : (inc ? '진화 완료' : '')}</small></div>
-          ${seg('fireAt', [['here', '지금 있는 건물에 발령'], ['pick', '지정된 건물에 발령']])}
-          ${usePreset ? lbl('건물') + seg('preset', PRESETS.map((q, i) => [i, q.short])) : ''}
-          ${S.set.loc === 'sim' ? lbl('시작 위치') + seg('start', [['inside', '건물 안'], ['danger', '위험 구역'], ['safe', '안전 구역']]) + lbl('이동 속도') + seg('speed', [[1, '1배'], [3, '3배'], [6, '6배']]) : ''}
-          ${tb ? lbl('발화 층') + `<div class="seg">${floors.map(f => `<button data-ff="${f}" class="${curFloor === f ? 'on' : ''}">${Plan.floorShort(f)}</button>`).join('')}</div>` + seg('side', [['서쪽', '서쪽'], ['동쪽', '동쪽']]) : `<div class="muted" style="font-size:.85rem;margin-top:12px">발화 층은 시연을 시작하면 고를 수 있어요.</div>`}
-          <div class="muted" style="font-size:.82rem;margin-top:12px">지도에서 건물을 길게 눌러도 그 건물에 바로 발령할 수 있어요.</div>
+          ${seg('fireAt', [['here', '지금 있는 건물'], ['pick', '지정 건물']])}
+          ${pick ? lbl('건물') + seg('preset', PRESETS.map((q, i) => [i, q.short])) : `
+            <button class="btn danger full dv-find" id="dvFind" ${finding ? 'disabled' : ''}>${IC.pin}${finding ? '건물을 찾고 있어요' : (S.set.hereB ? '다시 찾기' : '지금 있는 건물 찾기')}</button>
+            ${S.set.hereB ? `<div class="dv-found">${IC.check}<span><b>${esc(S.set.hereB.name)}</b><small>${esc(S.set.hereB.addr || '')}${S.set.hereB.levels ? (S.set.hereB.addr ? '<i class="sep"></i>' : '') + '지상 ' + S.set.hereB.levels + '층' : ''}</small></span></div>` : `<div class="muted dv-note">GPS로 지금 서 있는 건물을 찾아요. 다른 건물로 옮기면 다시 눌러 주세요.</div>`}`}
+          ${auto && tb ? lbl('시작 위치') + seg('start', [['inside', '건물 안'], ['danger', '위험 구역'], ['safe', '안전 구역']]) : ''}
+          ${tb ? lbl('발화 층') + `<div class="seg">${floors.map(f => `<button data-ff="${f}" class="${curFloor === f ? 'on' : ''}">${Plan.floorShort(f)}</button>`).join('')}</div>` + seg('side', [['서쪽', '서쪽'], ['동쪽', '동쪽']]) : ''}
+          <div class="muted dv-note">지도에서 건물을 길게 눌러도 그 건물에 바로 발령할 수 있어요.</div>
         </div>
         <div class="setgroup"><div class="lbl">회복 지원 진행 <small>신청한 뒤 담당자 처리를 흉내 내요</small></div><div class="devgrid"><button class="btn light" data-ac="next">다음 단계</button><button class="btn light" data-ac="more">서류 보완 요청</button><button class="btn light" data-ac="visit">방문 필요</button><button class="btn light" data-ac="closed">상담으로 마침</button></div></div>
-        <button class="btn danger full dv-main" id="dvStart">${live ? '화재 다시 발령' : '화재 발령'}</button>
+        <button class="btn danger full dv-main" id="dvStart" ${tb ? '' : 'disabled'}>${live ? '화재 다시 발령' : '화재 발령'}</button>
         <div class="devgrid" style="margin-top:8px">
           <button class="btn light" id="dvPush" ${live ? '' : 'disabled'}>재난문자 받기</button>
           <button class="btn light" id="dvUpd" ${live ? '' : 'disabled'}>안내 갱신</button>
@@ -1208,20 +1251,29 @@
         <button class="btn dark full" id="dvClear" style="margin-top:8px" ${inc ? '' : 'disabled'}>상황 종료</button>
         <div class="muted" style="font-size:.8rem;margin:12px 4px 0;line-height:1.5">화재 발령을 누르면 재난문자를 받는 것부터 시작해요. 상황 종료는 지금 시연만 끝내고 신청 기록은 남겨요. 기록까지 지우려면 설정에서 개발자 모드를 끄세요.</div>`;
       body.scrollTop = keepTop; body.querySelectorAll('.seg,.segc').forEach((e, i) => { if (keepX[i]) e.scrollLeft = keepX[i]; });
-      body.querySelectorAll('.segc').forEach(sg => sg.querySelectorAll('button').forEach(bt => bt.onclick = () => {
+      body.querySelectorAll('.segc').forEach(sg => sg.querySelectorAll('button').forEach(bt => bt.onclick = () => segSlide(sg, bt, () => {
         const k = sg.dataset.k; let v = bt.dataset.v; if (k === 'preset' || k === 'speed') v = +v; S.set[k] = v; saveSet();
         if (k === 'side' && live) { S.inc.side = v; S.inc.updated = Date.now(); saveInc(); drawIncident(); }
-        if (k === 'loc' || k === 'start' || (k === 'preset' && S.set.loc === 'sim')) { endNav(true); startGeo(); if (S.pos) map.jumpTo({ center: S.pos.c }); }
+        if (k === 'loc' || (auto && (k === 'start' || k === 'preset' || k === 'fireAt'))) { endNav(true); startGeo(); if (S.pos) map.jumpTo({ center: S.pos.c }); }
         draw();
-      }));
+      })));
       body.querySelectorAll('[data-ff]').forEach(bt => bt.onclick = () => { if (live) { S.inc.floor = bt.dataset.ff; S.inc.updated = Date.now(); S.inc.rev++; saveInc(); drawIncident(); } else { S.set.ffloor = bt.dataset.ff; saveSet(); } draw(); });
-      $('#dvStart').onclick = async () => {
-        let b;
-        if (usePreset) b = presetBuilding(S.set.preset);
-        else { if (!S.pos) { toast('위치를 먼저 찾을게요'); startGeo(); return; } b = await buildingAt(S.pos.c); }
+      if ($('#dvFind')) $('#dvFind').onclick = async () => {
+        finding = true; draw();
+        const c = await realFix();
+        if (!c) { finding = false; draw(); toast('위치를 찾지 못했어요. 위치 권한을 확인해 주세요'); return; }
+        map.jumpTo({ center: c, zoom: 17.5 }); await new Promise(r => { let d = false; const f = () => { if (!d) { d = true; r(); } }; map.once('idle', f); setTimeout(f, 2500); });
+        const b = await buildingAt(c);
+        S.set.hereC = c; S.set.hereB = { id: b.id, name: b.name, short: b.short || b.name, addr: b.addr, kind: b.kind, prefix: b.prefix, levels: b.levels, basements: b.basements, height: b.height, ring: b.ring, center: b.center || centroid(b.ring) };
+        S.set.ffloor = null; saveSet(); finding = false;
+        if (auto) { endNav(true); startGeo(); }
+        toast(b.name + '을(를) 찾았어요'); draw();
+      };
+      $('#dvStart').onclick = () => {
+        const b = pick ? presetBuilding(S.set.preset) : S.set.hereB; if (!b) { toast('먼저 지금 있는 건물을 찾아 주세요'); return; }
         const fl = Plan.floorsOf(b).indexOf(S.set.ffloor) >= 0 ? S.set.ffloor : null;
         endNav(true); exitEm(); closeSheet();
-        newIncident(b, fl, S.set.side); closeAllLayers(); setTab('map'); pushCBS();
+        newIncident(b, fl, S.set.side); if (auto) startGeo(); closeAllLayers(); setTab('map'); pushCBS();
       };
       $('#dvPush').onclick = () => { closeAllLayers(); pushCBS(); };
       $('#dvUpd').onclick = () => { S.inc.rev++; S.inc.updated = Date.now(); const fl = Plan.floorsOf(S.inc.b); const i = fl.indexOf(S.inc.floor); if (i > 0 && S.inc.rev % 2 === 0) S.inc.floor = fl[i - 1]; saveInc(); drawIncident(); closeAllLayers(); toast(hhmm(S.inc.updated) + ' 안내가 바뀌었어요. 발화 위치 ' + fireWhere(S.inc)); say('안내가 바뀌었어요.'); if (S.em) renderEm(); };
@@ -1230,7 +1282,25 @@
       $('#dvClear').onclick = () => { S.inc = null; saveInc(); endNav(true); exitEm(); closeSheet(); drawIncident(); toast('시연 상황을 끝냈어요'); draw(); };
       body.querySelectorAll('[data-ac]').forEach(bt => bt.onclick = () => advanceCase(bt.dataset.ac));
     };
-    draw();
+    draw(); $('#layer')._redraw = draw;
+  }
+  // 자동 이동 중에도 '건물 찾기'는 휴대폰의 실제 GPS로
+  function realFix() {
+    return new Promise(res => {
+      if (!('geolocation' in navigator)) { res(S.set.loc !== 'sim' && S.pos ? S.pos.c : null); return; }
+      navigator.geolocation.getCurrentPosition(p => res([p.coords.longitude, p.coords.latitude]), () => res(S.set.loc !== 'sim' && S.pos ? S.pos.c : null), { enableHighAccuracy: true, timeout: 12000, maximumAge: 5000 });
+    });
+  }
+  // 세그먼트 버튼: 흰 알약이 미끄러져 간 뒤 화면을 다시 그림
+  function segSlide(sg, bt, after) {
+    const old = sg.querySelector('button.on');
+    if (!old || old === bt || !motionOn()) { if (old !== bt) after(); return; }
+    const r0 = old.getBoundingClientRect(), r1 = bt.getBoundingClientRect(), rs = sg.getBoundingClientRect();
+    const ind = document.createElement('i'); ind.className = 'seg-ind';
+    ind.style.cssText = `left:${r0.left - rs.left + sg.scrollLeft}px;top:${r0.top - rs.top}px;width:${r0.width}px;height:${r0.height}px`;
+    sg.appendChild(ind); sg.classList.add('sliding'); old.classList.remove('on'); bt.classList.add('on');
+    requestAnimationFrame(() => { ind.style.transform = `translateX(${r1.left - r0.left}px)`; ind.style.width = r1.width + 'px'; });
+    setTimeout(after, 300);
   }
   // 개발자 모드를 끄면 시연 기록(화재·인증·신청·사진)을 지우고, 화면 설정만 남긴다
   function resetDemo() {
