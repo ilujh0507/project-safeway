@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<meta name="darkreader-lock">
 <meta name="theme-color" content="#EDEDEB" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0A0F24" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -26,7 +29,7 @@
         <span class="logo" data-logo></span>
         <span class="pill-text"><b id="statusTitle">세이프웨이</b><small id="statusSub">주변 화재 없음</small></span>
       </button>
-      <button class="glass round" id="btnSettings" aria-label="설정"><svg viewBox="0 0 24 24"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button>
+      <button class="glass round" id="btnSettings" aria-label="설정"><svg viewBox="0 0 24 24" class="gear"><path d="M9.94 4.89 L10.38 2.54 L13.62 2.54 L14.06 4.89 L15.56 5.52 L17.54 4.16 L19.84 6.46 L18.48 8.44 L19.11 9.94 L21.46 10.38 L21.46 13.62 L19.11 14.06 L18.48 15.56 L19.84 17.54 L17.54 19.84 L15.56 18.48 L14.06 19.11 L13.62 21.46 L10.38 21.46 L9.94 19.11 L8.44 18.48 L6.46 19.84 L4.16 17.54 L5.52 15.56 L4.89 14.06 L2.54 13.62 L2.54 10.38 L4.89 9.94 L5.52 8.44 L4.16 6.46 L6.46 4.16 L8.44 5.52Z"/><circle cx="12" cy="12" r="3.1"/></svg></button>
     </div>
     <div class="chips" id="chips">
       <button class="chip" data-cat="shelter"><i class="dot shelter"></i>대피장소</button>
@@ -51,8 +54,8 @@
 
   <!-- 지도 오른쪽 버튼 -->
   <div id="fabs">
-    <button class="glass round" id="btnCompass" hidden aria-label="북쪽으로"><svg viewBox="0 0 24 24" class="needle"><path d="M12 3l4 9h-8z" fill="#F25623" stroke="none"/><path d="M12 21l-4-9h8z" fill="currentColor" stroke="none" opacity=".35"/></svg></button>
-    <button class="glass round" id="btnLocate" aria-label="내 위치"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.4" class="fillme"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></svg></button>
+    <button class="glass round" id="btnCompass" hidden aria-label="북쪽으로"><svg viewBox="0 0 32 32" class="needle"><path d="M13.6 8.2V2.6l4.8 5.6V2.6" fill="none" stroke="#F25623" stroke-width="1.7"/><path d="M16 10.2l3.1 5.8h-6.2z" fill="#F25623" stroke="none"/><path d="M16 21.8l-3.1-5.8h6.2z" class="south" stroke="none"/><circle cx="16" cy="16" r="1.5" class="hub" stroke="none"/><path d="M16 27.4v2M2.6 16h2M27.4 16h2" class="tick" stroke-width="1.6"/></svg></button>
+    <button class="glass round" id="btnLocate" aria-label="내 위치"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.6" class="fillme"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
   </div>
 
   <!-- 긴급 대피 모드 하단 패널 -->

@@ -9,7 +9,7 @@
   const CONFIG = {
     name: '세이프웨이',
     // 로고: 둥근 바탕 안에 바깥으로 꺾여 나가는 길(화살표)
-    logoSvg: '<svg viewBox="0 0 24 24"><path d="M6 19V9a3 3 0 0 1 3-3h8"/><path d="M14 2.5 17.5 6 14 9.5"/><circle cx="6" cy="19" r="1.4" fill="currentColor"/></svg>',
+    logoSvg: '<svg viewBox="0 0 24 24"><g transform="translate(-.3 .75)"><path d="M5.5 17.5V12A4 4 0 0 1 9.5 8H20"/><path d="M16 4 20 8 16 12"/><circle cx="5.5" cy="17.6" r="1.6" fill="currentColor" stroke="none"/></g></svg>',
     tiles: 'https://tiles.openfreemap.org/planet',
     glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
     routing: 'https://routing.openstreetmap.de/routed-foot/route/v1/driving/',
@@ -24,12 +24,14 @@
     { id: 'W618134177', name: 'AK&홍대', short: 'AK&홍대', addr: '서울 마포구 양화로 188', kind: 'commercial', levels: 9, basements: 2, height: 40,
       ring: [[126.9259101, 37.5580123], [126.9263557, 37.5576977], [126.9265856, 37.5575353], [126.926819, 37.5573727], [126.9268458, 37.557354], [126.9270895, 37.5575811], [126.926903, 37.5577108], [126.9262786, 37.5581451], [126.9261984, 37.5581425], [126.9261192, 37.5581984], [126.9259101, 37.5580123]] }
   ];
+  // 지도 아이콘: 흰 테두리 동그라미 안에 채워진 흰 아이콘
   const CATS = {
-    shelter: { label: '대피장소', color: '#406EB7', path: 'M12 3l7 6v11H5V9z M9 20v-6h6v6' },
-    fire: { label: '소방서', color: '#F25623', path: 'M12 3c3 4 6 6 6 10a6 6 0 0 1-12 0c0-3 2-5 3-7 0 2 1 3 2 3 0-2 0-4 1-6z' },
-    hospital: { label: '병원', color: '#2E9B5F', path: 'M10 4h4v6h6v4h-6v6h-4v-6H4v-4h6z' },
-    pharmacy: { label: '약국', color: '#8B6CD9', path: 'M8.5 15.5l7-7a3.5 3.5 0 0 0-5-5l-7 7a3.5 3.5 0 0 0 5 5z M7 7l5 5' }
+    shelter: { label: '대피장소', color: '#406EB7', d: 'M12 3.4 3.6 10.3c-.4.3-.6.8-.6 1.3v8.1c0 .6.5 1.1 1.1 1.1h5.1v-5.6h6.8v5.6h5.1c.6 0 1.1-.5 1.1-1.1v-8.1c0-.5-.2-1-.6-1.3z' },
+    fire: { label: '소방서', color: '#F25623', d: 'M12.6 2.2c3.7 4.3 7.4 7 7.4 11.6a8 8 0 0 1-16 0c0-3.4 2-5.9 3.4-7.9.3 2.4 1.3 3.6 2.6 3.8.2-2.7.6-4.9 2.6-7.5z' },
+    hospital: { label: '병원', color: '#2E9B5F', d: 'M9.6 3.5h4.8c.4 0 .7.3.7.7v4.9H20c.4 0 .7.3.7.7v4.8c0 .4-.3.7-.7.7h-4.9V20c0 .4-.3.7-.7.7H9.6c-.4 0-.7-.3-.7-.7v-4.7H4c-.4 0-.7-.3-.7-.7V9.8c0-.4.3-.7.7-.7h4.9V4.2c0-.4.3-.7.7-.7z' },
+    pharmacy: { label: '약국', color: '#8B6CD9', d: 'M7.6 7.4h8.8a4.6 4.6 0 0 1 0 9.2H7.6a4.6 4.6 0 0 1 0-9.2z', rot: -45, line: 'M12 7.4v9.2' }
   };
+  function glyphSvg(k) { const v = CATS[k]; return `<svg viewBox="0 0 24 24"><g ${v.rot ? `transform="rotate(${v.rot} 12 12)"` : ''}><path d="${v.d}" fill="#fff"/>${v.line ? `<path d="${v.line}" stroke="${v.color}" stroke-width="1.8" fill="none"/>` : ''}</g></svg>`; }
   const SUBCLASS = { fire: ['fire_station'], hospital: ['hospital'], pharmacy: ['pharmacy'], shelter: ['park', 'school'] };
 
   /* ================= 도우미 ================= */
@@ -145,21 +147,26 @@
   }
   function addIcons() {
     Object.entries(CATS).forEach(([k, v]) => {
-      ['', '-big'].forEach(suf => {
-        const big = suf === '-big', sz = big ? 64 : 48, cv = document.createElement('canvas'); cv.width = cv.height = sz * 2; const x = cv.getContext('2d'); x.scale(2, 2);
-        x.beginPath(); x.arc(sz / 2, sz / 2, sz / 2 - 3, 0, Math.PI * 2); x.fillStyle = '#fff'; x.fill();
-        x.beginPath(); x.arc(sz / 2, sz / 2, sz / 2 - 6, 0, Math.PI * 2); x.fillStyle = v.color; x.fill();
-        x.save(); const s = (sz - 18) / 24; x.translate(9, 9); x.scale(s, s); x.strokeStyle = '#fff'; x.lineWidth = 2.2; x.lineJoin = 'round'; x.lineCap = 'round';
-        const p = new Path2D(v.path); if (k === 'hospital' || k === 'fire') { x.fillStyle = '#fff'; x.fill(p); } else x.stroke(p); x.restore();
-        if (map.hasImage('cat-' + k + suf)) map.removeImage('cat-' + k + suf);
-        map.addImage('cat-' + k + suf, { width: sz * 2, height: sz * 2, data: x.getImageData(0, 0, sz * 2, sz * 2).data }, { pixelRatio: 2 });
-      });
+      const sz = 48, cv = document.createElement('canvas'); cv.width = cv.height = sz * 2; const x = cv.getContext('2d'); x.scale(2, 2);
+      x.shadowColor = 'rgba(0,0,0,.18)'; x.shadowBlur = 4; x.shadowOffsetY = 1;
+      x.beginPath(); x.arc(sz / 2, sz / 2, sz / 2 - 4, 0, Math.PI * 2); x.fillStyle = '#fff'; x.fill();
+      x.shadowColor = 'transparent';
+      x.beginPath(); x.arc(sz / 2, sz / 2, sz / 2 - 6.5, 0, Math.PI * 2); x.fillStyle = v.color; x.fill();
+      x.save(); const g = 22, s2 = g / 24; x.translate((sz - g) / 2, (sz - g) / 2); x.scale(s2, s2);
+      if (v.rot) { x.translate(12, 12); x.rotate(v.rot * Math.PI / 180); x.translate(-12, -12); }
+      x.fillStyle = '#fff'; x.fill(new Path2D(v.d));
+      if (v.line) { x.strokeStyle = v.color; x.lineWidth = 1.8; x.stroke(new Path2D(v.line)); }
+      x.restore();
+      if (map.hasImage('cat-' + k)) map.removeImage('cat-' + k);
+      map.addImage('cat-' + k, { width: sz * 2, height: sz * 2, data: x.getImageData(0, 0, sz * 2, sz * 2).data }, { pixelRatio: 2 });
     });
   }
   function catExpr() { const m = ['match', ['get', 'subclass']]; Object.entries(SUBCLASS).forEach(([k, arr]) => { m.push(arr, k); }); m.push('none'); return m; }
   function poiFilter() {
     const subs = S.cat ? SUBCLASS[S.cat] : [].concat(...Object.values(SUBCLASS));
-    return ['all', ['in', ['get', 'subclass'], ['literal', subs]], ['has', 'name']];
+    const f = ['all', ['in', ['get', 'subclass'], ['literal', subs]], ['has', 'name']];
+    if (S.selPlace && S.selPlace.id != null) f.push(['!=', ['id'], S.selPlace.id]);
+    return f;
   }
   function addAppLayers() {
     addIcons();
@@ -176,9 +183,8 @@
     map.addLayer({ id: 'route-glow', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#F25623', 'line-width': 18, 'line-blur': 10, 'line-opacity': .35 } });
     map.addLayer({ id: 'route', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-width': 7, 'line-gradient': ['interpolate', ['linear'], ['line-progress'], 0, '#F25623', 1, '#406EB7'] } });
     map.addLayer({ id: 'poi', type: 'symbol', source: 'omt', 'source-layer': 'poi', minzoom: 13, filter: poiFilter(),
-      layout: { 'icon-image': ['concat', 'cat-', catExpr()], 'icon-size': ['interpolate', ['linear'], ['zoom'], 13, .55, 16, .8], 'icon-allow-overlap': false, 'text-field': ['coalesce', ['get', 'name:ko'], ['get', 'name']], 'text-font': ['Noto Sans Regular'], 'text-size': 11.5, 'text-offset': [0, 1.5], 'text-anchor': 'top', 'text-optional': true, 'symbol-sort-key': ['match', ['get', 'subclass'], 'fire_station', 0, 'hospital', 1, 'park', 2, 3] },
+      layout: { 'icon-image': ['concat', 'cat-', catExpr()], 'icon-size': ['interpolate', ['linear'], ['zoom'], 13, .62, 16, .86], 'icon-allow-overlap': false, 'text-field': ['coalesce', ['get', 'name:ko'], ['get', 'name']], 'text-font': ['Noto Sans Regular'], 'text-size': 11.5, 'text-offset': [0, 1.5], 'text-anchor': 'top', 'text-optional': true, 'symbol-sort-key': ['match', ['get', 'subclass'], 'fire_station', 0, 'hospital', 1, 'park', 2, 3] },
       paint: { 'text-color': dark ? '#C9CCD8' : '#3A3A3A', 'text-halo-color': dark ? '#0E1430' : '#fff', 'text-halo-width': 1.6 } });
-    map.addLayer({ id: 'poi-sel', type: 'symbol', source: 'omt', 'source-layer': 'poi', filter: ['==', ['id'], -1], layout: { 'icon-image': ['concat', 'cat-', catExpr(), '-big'], 'icon-allow-overlap': true, 'icon-size': 1 } });
     map.on('click', 'poi', e => { const f = e.features[0]; openPlace(featToPlace(f)); });
     map.on('mouseenter', 'poi', () => map.getCanvas().style.cursor = 'pointer');
     map.on('mouseleave', 'poi', () => map.getCanvas().style.cursor = '');
@@ -192,8 +198,9 @@
   function initMap() {
     styleTheme = document.documentElement.dataset.theme;
     const center = S.inc ? S.inc.b.center : (S.set.loc === 'sim' ? simCenter() : CONFIG.home);
-    map = new maplibregl.Map({ container: 'map', style: mapStyle(styleTheme === 'dark'), center, zoom: 16, attributionControl: { compact: true }, localIdeographFontFamily: "'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic',sans-serif", pitchWithRotate: false, dragRotate: true, fadeDuration: motionOn() ? 200 : 0 });
+    map = new maplibregl.Map({ container: 'map', style: mapStyle(styleTheme === 'dark'), center, zoom: 16, attributionControl: { compact: false }, localIdeographFontFamily: "'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic',sans-serif", pitchWithRotate: false, dragRotate: true, fadeDuration: motionOn() ? 200 : 0 });
     map.touchZoomRotate.enableRotation();
+    const _ease = map.easeTo.bind(map); map.easeTo = (o, e) => _ease(Object.assign({ easing: spring }, o), e);
     map.on('load', addAppLayers);
     map.on('dragstart', e => { if (e.originalEvent) setCam('free'); });
     map.on('rotate', () => { const b = map.getBearing(); $('#btnCompass').hidden = Math.abs(b) < 2 && S.cam !== 'heading'; $('#btnCompass svg').style.transform = 'rotate(' + (-b) + 'deg)'; });
@@ -202,7 +209,10 @@
     const el = document.createElement('div'); el.className = 'me'; el.innerHTML = '<div class="halo"></div><div class="cone"></div><div class="core"></div>';
     meMarker = new maplibregl.Marker({ element: el, rotationAlignment: 'map' });
   }
-  function dur(ms) { return motionOn() ? ms / 2 : 0; } // 애플식 감속 곡선을 2배속으로
+  function dur(ms) { return motionOn() ? Math.round(ms * .8) : 0; }
+  // 지도 움직임도 화면과 같은 스프링 곡선(감쇠 1, 튕김 없음)
+  const SPR_K = 7.6, SPR_N = 1 - (1 + SPR_K) * Math.exp(-SPR_K);
+  function spring(t) { return Math.min(1, (1 - (1 + SPR_K * t) * Math.exp(-SPR_K * t)) / SPR_N); }
 
   /* ================= 카메라(내 위치 · 나침반) ================= */
   function setCam(m) {
@@ -329,7 +339,7 @@
     openSheet('inc', `<div class="place-head"><div><span class="tag ${live ? 'danger' : 'safe'}"><i></i>${live ? '화재 발생' : '진화 완료'}</span><h3>${esc(S.inc.b.name)}</h3></div></div>
       <div class="meta"><span>발화 <b>${esc(fireWhere(S.inc))}</b></span><span>${hhmm(S.inc.updated)} 갱신</span>${d != null ? `<span class="walk">${IC.walk}${fmtDist(d)}</span>` : ''}</div>
       ${live ? `<div class="note">${IC.info}<span>진한 주황 원(반경 ${g.dangerR}m)은 붕괴·낙하물 위험 구역, 바깥 점선(반경 ${g.cautionR}m)은 소방 통제 구역이에요.</span></div>` : `<div class="note">${IC.info}<span>건물 출입은 관계 기관 안내가 있을 때까지 통제돼요.</span></div>`}
-      <div class="btnrow"><button class="btn light" id="ic-plan">${IC.doc}피난안내도</button>${live ? `<button class="btn dark" id="ic-go">${IC.walk}안전한 곳으로</button>` : `<button class="btn dark" id="ic-care">회복 지원</button>`}</div>`, { notch: true });
+      <div class="btnrow"><button class="btn light" id="ic-plan">${IC.doc}피난안내도</button>${live ? `<button class="btn dark" id="ic-go">${IC.walk}안전한 곳으로</button>` : `<button class="btn dark" id="ic-care">회복 지원</button>`}</div>`);
     $('#ic-plan').onclick = () => openPlan();
     if ($('#ic-go')) $('#ic-go').onclick = () => { closeSheet(); enterEm({ outside: true }); planEvac(); };
     if ($('#ic-care')) $('#ic-care').onclick = () => { closeSheet(); setTab('care'); };
@@ -385,13 +395,13 @@
   /* ================= 긴급 대피 모드 ================= */
   function enterEm(o) {
     S.em = Object.assign({ outside: false, arrived: false, floor: null, room: null }, S.em || {}, o || {});
-    document.body.classList.add('em'); $('#emBand').hidden = false; $('#emPanel').hidden = false; $('#tabbar').classList.add('hide');
+    document.body.classList.add('em'); show($('#emBand')); show($('#emPanel')); $('#tabbar').classList.add('hide');
     if (S.tab !== 'map') setTab('map', true);
     closeSheet(); renderEm(); requestWake();
     map.setPadding({ top: 90, bottom: 220, left: 0, right: 0 });
   }
   function exitEm(silent) {
-    S.em = null; document.body.classList.remove('em', 'nav'); $('#emBand').hidden = true; $('#emPanel').hidden = true; $('#tabbar').classList.remove('hide'); $('#emBand').classList.remove('done');
+    S.em = null; document.body.classList.remove('em', 'nav'); leave($('#emBand')); leave($('#emPanel')); $('#tabbar').classList.remove('hide'); $('#emBand').classList.remove('done');
     if (map) map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 }); releaseWake();
   }
   function renderEm() {
@@ -557,10 +567,10 @@
     const steps = (r.steps || []).map(st => ({ st, along: project(r.coords, st.maneuver.location).along, said: false }));
     S.nav = { r, g, sp, steps, safeSaid: sp.along <= 0, offCount: 0, start: Date.now(), simAlong: 0 };
     S.preview = null; drawRoute(r, g);
-    document.body.classList.add('nav'); $('#navTop').hidden = false; $('#tabbar').classList.add('hide');
+    document.body.classList.add('nav'); show($('#navTop')); $('#tabbar').classList.add('hide');
     if (!S.em) { $('#fabs').style.bottom = ''; }
     renderEm(); requestWake();
-    openSheet('nav', '', { keep: true }); renderNavBar();
+    renderNavBar();
     map.setPadding({ top: 200, bottom: S.em ? 260 : 160, left: 0, right: 0 }); setCam('heading'); enableCompass();
     say(r.dest ? r.dest.name + '까지 안내를 시작할게요. ' + (sp.along > 0 ? '주황색 구간은 위험 구역이니 조심해서 이동하세요.' : '') : '안내를 시작할게요.');
     if (S.set.loc === 'sim') {
@@ -574,7 +584,7 @@
   function renderNavBar() {
     if (!S.nav) return; const n = S.nav; const rem = n.remaining != null ? n.remaining : n.r.dist;
     const body = `<div class="navbar"><div><div class="big">${fmtMin(rem)}<small>${fmtDist(rem)}</small></div><div class="muted" style="font-size:.82rem">${hhmm(Date.now() + rem / CONFIG.walk * 1000)} 도착 · ${esc(n.r.dest ? n.r.dest.name : '')}</div></div><span class="grow"></span>${S.em ? '<a class="btn round call" href="tel:119" aria-label="119 전화">119</a>' : ''}<button class="btn light" id="nv-end" style="height:3rem">안내 종료</button></div>`;
-    $('#sheetBody').innerHTML = body; $('#sheet').classList.add('open'); S.sheet = 'nav';
+    openSheet('nav', body);
     $('#nv-end').onclick = () => endNav();
   }
   function navTick() {
@@ -604,7 +614,7 @@
   }
   function endNav(silent) {
     if (simTimer) { clearInterval(simTimer); simTimer = null; }
-    S.nav = null; S.preview = null; document.body.classList.remove('nav'); $('#navTop').hidden = true;
+    S.nav = null; S.preview = null; document.body.classList.remove('nav'); leave($('#navTop'));
     if (!S.em) $('#tabbar').classList.remove('hide');
     if (map) map.setPadding(S.em ? { top: 90, bottom: 220, left: 0, right: 0 } : { top: 0, bottom: 0, left: 0, right: 0 });
     if (S.sheet === 'nav' || S.sheet === 'route') closeSheet();
@@ -621,25 +631,53 @@
   $('#btnVoice').onclick = () => { S.set.voice = !S.set.voice; saveSet(); renderVoiceBtn(); toast(S.set.voice ? '음성 안내를 켰어요' : '음성 안내를 껐어요'); if (!S.set.voice && window.speechSynthesis) speechSynthesis.cancel(); };
 
   /* ================= 장소 카드 · 목록 ================= */
+  // 전화번호: 지도 데이터(Overpass)에 있으면 그 번호, 없으면 장소별로 고정된 번호
+  const phoneCache = LS.get('phones', {});
+  function fallbackPhone(pl) {
+    const h = hashStr(pl.cat + pl.name);
+    const seoul = pl.c[1] > 37.42 && pl.c[1] < 37.71 && pl.c[0] > 126.76 && pl.c[0] < 127.19;
+    const mid = 2000 + (h % 7000), end = (Math.floor(h / 7000) % 9000) + 1000;
+    return (seoul ? '02-' : '031-') + mid + '-' + end;
+  }
+  function phoneOf(pl) { return phoneCache[pl.key] || fallbackPhone(pl); }
+  function telHref(n) { return 'tel:' + String(n).replace(/[^0-9+]/g, ''); }
+  let selMarker = null;
+  function pinPlace(pl) {
+    unpinPlace(true);
+    const el = document.createElement('div'); el.className = 'selpin'; el.style.setProperty('--c', CATS[pl.cat].color);
+    el.innerHTML = `<span class="sp-shadow"></span><span class="sp-body">${glyphSvg(pl.cat)}</span><span class="sp-label">${esc(pl.name)}</span>`;
+    selMarker = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat(pl.c).addTo(map);
+    if (map.getLayer('poi')) map.setFilter('poi', poiFilter());
+  }
+  function unpinPlace(instant) {
+    const m = selMarker; selMarker = null;
+    if (m) { if (instant || !motionOn()) m.remove(); else { m.getElement().classList.add('out'); setTimeout(() => m.remove(), 300); } }
+    if (map && map.getLayer('poi')) setTimeout(() => { if (!selMarker) map.setFilter('poi', poiFilter()); }, instant ? 0 : 160);
+  }
   function openPlace(pl) {
-    if (!pl) return; S.selPlace = pl;
-    if (map.getLayer('poi-sel')) map.setFilter('poi-sel', pl.id != null ? ['==', ['id'], pl.id] : ['==', ['id'], -1]);
+    if (!pl) return; S.selPlace = pl; pinPlace(pl);
     const d = S.pos ? dist(S.pos.c, pl.c) : null;
-    const typeTxt = { shelter: pl.sub === 'school' ? '대피장소 · 학교 운동장' : '대피장소 · 공원', fire: '소방서 · 119안전센터', hospital: '병원', pharmacy: '약국' }[pl.cat];
+    const typeTxt = { shelter: pl.sub === 'school' ? '대피장소 · 학교 운동장' : '대피장소 · 공원', fire: '소방서', hospital: '병원', pharmacy: '약국' }[pl.cat];
     let inDanger = false; if (S.inc && S.inc.status !== 'out') { const g = incGeo(S.inc); inDanger = dist(pl.c, g.c) <= g.cautionR; }
-    const phone = pl.cat === 'fire' ? '119' : null;
-    openSheet('place', `<div class="place-head"><div><span class="tag" style="color:${CATS[pl.cat].color}"><i></i>${typeTxt}</span><h3>${esc(pl.name)}</h3></div></div>
-      <div class="meta">${d != null ? `<span class="walk">${IC.walk}<b>도보 ${fmtMin(d)}</b></span><span>${fmtDist(d)}</span>` : ''}${inDanger ? '<span style="color:var(--danger);font-weight:700">통제 구역 안</span>' : ''}<span id="pl-phone-txt">${phone ? '긴급 신고 119' : ''}</span></div>
-      <div class="btnrow"><button class="btn light" id="pl-from">출발</button><button class="btn dark" id="pl-to">도착</button><a class="btn light" id="pl-call" href="tel:${phone || ''}" ${phone ? '' : 'hidden'}>${IC.phone}전화</a></div>`, { notch: true });
+    const ph = phoneOf(pl);
+    openSheet('place', `<div class="pc-head"><div class="tt"><h3>${esc(pl.name)}</h3><div class="pc-sub">${typeTxt}</div></div><button class="pc-x" id="pl-x" aria-label="닫기">${IC.close}</button></div>
+      <div class="pc-meta">${d != null ? `<b>${fmtDist(d)}</b><span class="dotsep"></span><span>도보 ${fmtMin(d)}</span>` : ''}${inDanger ? '<span class="dotsep"></span><span class="pc-warn">통제 구역 안</span>' : ''}</div>
+      <div class="pc-phone">${IC.phone}<span id="pl-phone-txt">${esc(ph)}</span></div>
+      <div class="pc-btns"><button class="btn light" id="pl-from">출발</button><button class="btn dark" id="pl-to">도착</button><a class="btn line" id="pl-call" href="${telHref(ph)}">${IC.phone}전화</a>${pl.cat === 'fire' ? `<a class="btn line" href="tel:119" style="color:var(--danger)">119 신고</a>` : ''}</div>`);
+    const sh = $('#sheet'); const half = sheetMetrics().half;
+    map.easeTo({ center: pl.c, offset: [0, -half / 2 + 20], duration: dur(600) });
+    $('#pl-x').onclick = closeSheet;
     $('#pl-to').onclick = async () => { closeSheet(); const from = S.from || (S.pos && S.pos.c); if (!from) { toast('내 위치를 먼저 찾을게요'); startGeo(); return; } const g = S.inc && S.inc.status !== 'out' ? incGeo(S.inc) : null; toast('도보 경로를 찾고 있어요'); const r = await bestRoute(from, pl.c, g); r.dest = pl; showRoutePreview(r, g); S.from = null; };
     $('#pl-from').onclick = () => { S.from = pl.c; toast(pl.name + '에서 출발해요. 도착할 곳을 고르세요'); closeSheet(); };
-    if (pl.cat === 'hospital' && navigator.onLine) lookupPhone(pl);
+    if (!phoneCache[pl.key] && navigator.onLine) lookupPhone(pl);
   }
   function lookupPhone(pl) {
-    const q = `[out:json][timeout:8];nwr(around:60,${pl.c[1]},${pl.c[0]})["name"="${pl.name.replace(/"/g, '')}"];out tags 1;`;
+    const q = `[out:json][timeout:8];nwr(around:80,${pl.c[1]},${pl.c[0]})["name"="${pl.name.replace(/"/g, '')}"];out tags 1;`;
     fetchJSON(CONFIG.overpass + '?data=' + encodeURIComponent(q), null, 8000).then(j => {
-      const t = j.elements && j.elements[0] && j.elements[0].tags; const ph = t && (t.phone || t['contact:phone']);
-      if (ph && S.sheet === 'place' && S.selPlace === pl) { const a = $('#pl-call'); a.href = 'tel:' + ph.replace(/[^0-9+]/g, ''); a.hidden = false; $('#pl-phone-txt').textContent = ph; }
+      const t = j.elements && j.elements[0] && j.elements[0].tags; let ph = t && (t.phone || t['contact:phone']);
+      if (!ph) return; ph = ph.split(';')[0].trim().replace(/^\+82[\s-]?/, '0').replace(/^00/, '0');
+      phoneCache[pl.key] = ph; LS.set('phones', phoneCache);
+      if (S.sheet === 'place' && S.selPlace === pl) { $('#pl-call').href = telHref(ph); $('#pl-phone-txt').textContent = ph; }
     }).catch(() => { });
   }
   document.querySelectorAll('#chips .chip').forEach(ch => ch.onclick = () => {
@@ -653,39 +691,88 @@
     const all = placesAround(ctr, 3000).filter(p => p.cat === S.cat).slice(0, 12);
     const g = S.inc && S.inc.status !== 'out' ? incGeo(S.inc) : null;
     openSheet('list', `<h4>가까운 ${CATS[S.cat].label}</h4><div class="muted" style="font-size:.82rem">${S.pos ? '내 위치 기준' : '지도 가운데 기준'} · 가까운 순</div>
-      <div class="list">${all.length ? all.map((p, i) => `<button class="row" data-i="${i}"><span class="ic" style="background:${CATS[p.cat].color}">${IC.pin}</span><span class="tx"><b>${esc(p.name)}</b><small>${g && dist(p.c, g.c) <= g.cautionR ? '통제 구역 안 · ' : ''}도보 ${fmtMin(p.d)}</small></span><span class="rt">${fmtDist(p.d)}</span></button>`).join('') : '<div class="note">' + IC.info + '<span>지도를 조금 움직이거나 확대하면 주변 장소를 더 찾을 수 있어요.</span></div>'}</div>`);
-    document.querySelectorAll('#sheetBody .row').forEach(b => b.onclick = () => { const p = all[+b.dataset.i]; map.easeTo({ center: p.c, zoom: Math.max(map.getZoom(), 16.5), duration: dur(600) }); openPlace(p); });
+      <div class="list">${all.length ? all.map((p, i) => `<button class="row" data-i="${i}"><span class="ic" style="background:${CATS[p.cat].color}">${glyphSvg(p.cat)}</span><span class="tx"><b>${esc(p.name)}</b><small>${g && dist(p.c, g.c) <= g.cautionR ? '통제 구역 안 · ' : ''}도보 ${fmtMin(p.d)}</small></span><span class="rt">${fmtDist(p.d)}</span></button>`).join('') : '<div class="note">' + IC.info + '<span>지도를 조금 움직이거나 확대하면 주변 장소를 더 찾을 수 있어요.</span></div>'}</div>`);
+    document.querySelectorAll('#sheetBody .row').forEach(b => b.onclick = () => { const p = all[+b.dataset.i]; map.jumpTo({ zoom: Math.max(map.getZoom(), 16.5) }); openPlace(p); });
   }
 
   /* ================= 시트 · 모달 · 토스트 ================= */
-  let closeBtn = null;
-  function openSheet(kind, html, o) {
-    o = o || {}; S.sheet = kind; const sh = $('#sheet');
-    if (!o.keep) $('#sheetBody').innerHTML = html;
-    sh.classList.toggle('notched', !!o.notch); sh.classList.add('open'); sh.setAttribute('aria-hidden', 'false');
-    if (closeBtn) { closeBtn.remove(); closeBtn = null; }
-    if (o.notch) { closeBtn = document.createElement('button'); closeBtn.id = 'sheetClose'; closeBtn.className = 'glass round'; closeBtn.innerHTML = IC.close; closeBtn.onclick = closeSheet; $('#app').appendChild(closeBtn); }
+  // 하단 시트: 열면 화면 절반까지(내용이 짧으면 내용만큼), 손잡이를 끌어 올리면 화면 위까지
+  const SH = { state: null, y: 0, tok: 0 };
+  const safeProbe = document.createElement('div'); safeProbe.style.cssText = 'position:absolute;visibility:hidden;height:var(--safe-top);width:0'; $('#app').appendChild(safeProbe);
+  function sheetMetrics() {
+    const H = $('#app').clientHeight, top = safeProbe.offsetHeight + 8, fullH = H - top;
+    const body = $('#sheetBody'); const inn = body.firstElementChild; const cs = getComputedStyle(body); const contentH = 28 + (inn ? inn.offsetHeight : 0) + parseFloat(cs.paddingBottom) + 2;
+    const half = Math.min(contentH, Math.round(H * 0.5));
+    return { H, fullH, half, canFull: contentH > half + 8 };
+  }
+  function sheetTo(state, anim) {
+    const sh = $('#sheet'); const m = sheetMetrics(); const H = m.H;
+    if (state === 'full' && !m.canFull) state = 'half';
+    SH.state = state; SH.y = state === 'full' ? H - m.fullH : H - m.half;
+    sh.style.height = m.fullH + 'px';
+    sh.classList.toggle('anim', anim !== false && motionOn()); sh.classList.toggle('full', state === 'full');
+    sh.style.transform = 'translateY(' + SH.y + 'px)';
+  }
+  function openSheet(kind, html) {
+    const sh = $('#sheet'); const was = sh.classList.contains('open') && S.sheet;
+    S.sheet = kind; SH.tok++;
+    if (html != null) $('#sheetBody').innerHTML = '<div class="sh-in">' + html + '</div>';
+    $('#sheetBody').scrollTop = 0;
+    if (!was) { sh.classList.remove('anim'); sh.style.transform = 'translateY(' + $('#app').clientHeight + 'px)'; sh.classList.add('open'); sh.offsetHeight; }
+    sh.setAttribute('aria-hidden', 'false'); sheetTo('half');
     $('#fabs').style.opacity = '0'; $('#fabs').style.pointerEvents = 'none';
   }
   function closeSheet() {
-    const sh = $('#sheet'); sh.classList.remove('open'); sh.setAttribute('aria-hidden', 'true'); S.sheet = null;
-    if (closeBtn) { closeBtn.remove(); closeBtn = null; }
-    if (map && map.getLayer && map.getLayer('poi-sel')) map.setFilter('poi-sel', ['==', ['id'], -1]);
+    const sh = $('#sheet'); const wasPlace = S.sheet === 'place'; S.sheet = null; SH.state = null; const tok = ++SH.tok;
+    if (sh.classList.contains('open')) {
+      sh.classList.toggle('anim', motionOn()); sh.style.transform = 'translateY(' + ($('#app').clientHeight + 20) + 'px)';
+      setTimeout(() => { if (tok === SH.tok) { sh.classList.remove('open'); sh.setAttribute('aria-hidden', 'true'); } }, motionOn() ? 500 : 0);
+    }
+    if (wasPlace || S.selPlace) { S.selPlace = null; unpinPlace(); }
     $('#fabs').style.opacity = ''; $('#fabs').style.pointerEvents = '';
     if (S.preview && !S.nav) { S.preview = null; drawRoute(); }
   }
+  (function sheetDrag() {
+    const sh = $('#sheet'), grab = sh.querySelector('.grab'); let st = null;
+    grab.addEventListener('pointerdown', e => { if (!S.sheet) return; grab.setPointerCapture(e.pointerId); st = { y0: e.clientY, sy: SH.y, t: Date.now(), last: e.clientY, lt: Date.now(), v: 0, moved: false }; sh.classList.remove('anim'); });
+    grab.addEventListener('pointermove', e => {
+      if (!st) return; const m = sheetMetrics(); const minY = m.H - (m.canFull ? m.fullH : m.half);
+      let y = st.sy + (e.clientY - st.y0); if (y < minY) y = minY - Math.sqrt(minY - y) * 2; // 위로는 고무줄처럼
+      if (Math.abs(e.clientY - st.y0) > 4) st.moved = true;
+      const now = Date.now(); if (now > st.lt) { st.v = (e.clientY - st.last) / (now - st.lt); st.last = e.clientY; st.lt = now; }
+      SH.y = y; sh.style.transform = 'translateY(' + y + 'px)';
+    });
+    const up = () => {
+      if (!st) return; const m = sheetMetrics(); const dy = SH.y - st.sy; const v = st.v; const was = SH.state; const moved = st.moved; st = null;
+      if (!moved) { sheetTo(was === 'full' ? 'half' : 'full'); return; }
+      if (dy < -40 || v < -0.4) sheetTo('full');
+      else if (dy > 60 || v > 0.5) { if (was === 'full' && SH.y < m.H - m.half + 40) sheetTo('half'); else if (S.sheet === 'nav') sheetTo('half'); else closeSheet(); }
+      else sheetTo(was);
+    };
+    grab.addEventListener('pointerup', up); grab.addEventListener('pointercancel', up);
+    window.addEventListener('resize', () => { if (SH.state) sheetTo(SH.state, false); });
+  })();
   let modalLock = false;
-  function modal(html, o) { o = o || {}; modalLock = !!o.lock; $('#modalCard').innerHTML = html; $('#modal').hidden = false; }
-  function closeModal() { $('#modal').hidden = true; modalLock = false; }
+  // 등장·퇴장을 같은 곡선으로: show()로 보이고 leave()로 사라진다
+  function show(el) { el._lt = (el._lt || 0) + 1; el.classList.remove('leaving'); el.hidden = false; }
+  function leave(el, after) {
+    if (el.hidden) { after && after(); return; }
+    if (!motionOn()) { el.hidden = true; after && after(); return; }
+    const t = el._lt = (el._lt || 0) + 1; el.classList.add('leaving');
+    let done = false; const fin = () => { if (done) return; done = true; if (el._lt !== t) return; el.classList.remove('leaving'); el.hidden = true; after && after(); };
+    const onEnd = e => { if (e.target !== el) return; el.removeEventListener('animationend', onEnd); fin(); }; el.addEventListener('animationend', onEnd); setTimeout(fin, 600);
+  }
+  function modal(html, o) { o = o || {}; modalLock = !!o.lock; $('#modalCard').innerHTML = html; const m = $('#modal'); show(m); m.style.animation = 'none'; $('#modalCard').style.animation = 'none'; m.offsetHeight; m.style.animation = ''; $('#modalCard').style.animation = ''; }
+  function closeModal() { modalLock = false; const m = $('#modal'); if (m.hidden) return; leave(m); }
   $('#modal').onclick = e => { if (e.target.id === 'modal' && !modalLock) closeModal(); };
-  let toastT; function toast(t) { const el = $('#toast'); el.textContent = t; el.hidden = false; el.style.animation = 'none'; el.offsetHeight; el.style.animation = ''; clearTimeout(toastT); toastT = setTimeout(() => el.hidden = true, 2400); }
+  let toastT; function toast(t) { const el = $('#toast'); el.textContent = t; show(el); el.style.animation = 'none'; el.offsetHeight; el.style.animation = ''; clearTimeout(toastT); toastT = setTimeout(() => leave(el), 2400); }
 
   /* ================= 탭 ================= */
   document.querySelectorAll('#tabbar .tab').forEach(t => t.onclick = () => setTab(t.dataset.tab));
   function setTab(t, quiet) {
     S.tab = t; document.querySelectorAll('#tabbar .tab').forEach(x => x.classList.toggle('on', x.dataset.tab === t));
     const on = document.querySelector('#tabbar .tab.on'); $('#tabInd').style.transform = 'translateX(' + (on.offsetLeft - 6) + 'px)';
-    $('#care').hidden = t !== 'care'; document.body.classList.toggle('care', t === 'care'); if (t === 'care') { closeSheet(); renderCare(); $('#care').scrollTop = 0; }
+    if (t === 'care') show($('#care')); else leave($('#care')); document.body.classList.toggle('care', t === 'care'); if (t === 'care') { closeSheet(); renderCare(); $('#care').scrollTop = 0; }
   }
 
   /* ================= 피난안내도 ================= */
@@ -739,14 +826,14 @@
   function openLayer(html, onClose) {
     const el = $('#layer'); if (layerHideT) { clearTimeout(layerHideT); layerHideT = null; el.hidden = true; }
     if (!el.hidden) layerStack.push({ html: el.innerHTML, onClose: el._onClose, scroll: (el.querySelector('.lbody') || {}).scrollTop });
-    el.innerHTML = html; el.hidden = false; el.classList.remove('out'); el._onClose = onClose; el.style.animation = 'none'; el.offsetHeight; el.style.animation = '';
+    el.innerHTML = html; el.hidden = false; el.classList.remove('out', 'pop'); el._onClose = onClose; el.style.animation = 'none'; el.offsetHeight; el.style.animation = '';
     el.querySelectorAll('[data-close]').forEach(b => b.onclick = closeLayer);
     return el;
   }
   function closeLayer() {
     const el = $('#layer'); const cb = el._onClose;
-    if (layerStack.length) { const p = layerStack.pop(); el.innerHTML = p.html; el._onClose = p.onClose; el.querySelectorAll('[data-close]').forEach(b => b.onclick = closeLayer); if (p.rebind) p.rebind(); if (cb) cb(); if (el._rebind) el._rebind(); return; }
-    el.classList.add('out'); layerHideT = setTimeout(() => { layerHideT = null; el.hidden = true; el.classList.remove('out'); el.innerHTML = ''; }, motionOn() ? 220 : 0);
+    if (layerStack.length) { const p = layerStack.pop(); el.innerHTML = p.html; el.classList.remove('pop'); el.offsetHeight; if (motionOn()) el.classList.add('pop'); el._onClose = p.onClose; el.querySelectorAll('[data-close]').forEach(b => b.onclick = closeLayer); if (p.rebind) p.rebind(); if (cb) cb(); if (el._rebind) el._rebind(); return; }
+    el.classList.add('out'); layerHideT = setTimeout(() => { layerHideT = null; el.hidden = true; el.classList.remove('out'); el.innerHTML = ''; }, motionOn() ? 480 : 0);
     if (cb) cb();
   }
   function replaceLayer(html, onClose) { const el = $('#layer'); el.innerHTML = html; el._onClose = onClose; el.querySelectorAll('[data-close]').forEach(b => b.onclick = closeLayer); return el; }
@@ -979,7 +1066,7 @@
   }
   function showCareCard() {
     if (S.em) return;
-    openSheet('care', `<span class="tag safe"><i></i>${hhmm(S.inc.updated)} 진화 완료</span><h4 style="margin-top:.6rem;font-size:1.35rem">화재가 꺼졌어요</h4><p class="muted" style="margin:.2rem 0 1rem;font-size:.92rem;line-height:1.5">두고 온 물건, 몸과 마음, 받을 수 있는 보상까지 회복 지원에서 함께 챙겨 드려요.</p><div class="btnrow"><button class="btn light" id="cc-later">나중에</button><button class="btn dark" id="cc-go">회복 지원 받기</button></div>`, { notch: true });
+    openSheet('care', `<span class="tag safe"><i></i>${hhmm(S.inc.updated)} 진화 완료</span><h4 style="margin-top:.6rem;font-size:1.35rem">화재가 꺼졌어요</h4><p class="muted" style="margin:.2rem 0 1rem;font-size:.92rem;line-height:1.5">두고 온 물건, 몸과 마음, 받을 수 있는 보상까지 회복 지원에서 함께 챙겨 드려요.</p><div class="btnrow"><button class="btn light" id="cc-later">나중에</button><button class="btn dark" id="cc-go">회복 지원 받기</button></div>`);
     $('#cc-later').onclick = closeSheet; $('#cc-go').onclick = () => { closeSheet(); setTab('care'); };
   }
 
@@ -998,7 +1085,7 @@
         ${S.cases[0] ? `<button class="setrow" id="myCase"><span class="ic">${IC.doc}</span><span class="tx"><b>내 접수번호</b><small>${esc(S.cases[0].no)}</small></span></button>` : ''}
         <button class="setrow" id="devRow"><span class="ic">${IC.code}</span><span class="tx"><b>개발자 모드</b><small>${S.set.dev ? '켜짐' : '꺼짐'}</small></span><span class="switch ${S.set.dev ? 'on' : ''}"></span></button>
         ${S.set.dev ? `<button class="btn dark full" id="devOpen" style="margin-top:4px">시연 설정</button>` : ''}
-        <div class="ver">${CONFIG.name} 1.0</div>`;
+        <div class="ver">${CONFIG.name} 1.1</div>`;
       document.querySelectorAll('#setBody .segc').forEach(sg => sg.querySelectorAll('button').forEach(b => b.onclick = () => { S.set[sg.dataset.k] = b.dataset.v; saveSet(); applyLook(); draw(); }));
       $('#fsSys').onclick = () => { S.set.fs = S.set.fs === 'system' ? 'm' : 'system'; saveSet(); applyLook(); draw(); };
       $('#vcSw').onclick = () => { S.set.voice = !S.set.voice; saveSet(); renderVoiceBtn(); draw(); };
@@ -1108,8 +1195,9 @@
     const el = $('#push');
     el.innerHTML = `<div class="ph"><span>긴급재난문자</span><span>지금</span></div><b>[긴급재난문자]</b><p>${hhmm(inc.started)} ${esc(inc.b.addr || '')} ${esc(inc.b.name)} ${esc(Plan.floorText(inc.floor))} 화재 발생. 건물 안에 계신 분은 엘리베이터를 쓰지 말고 계단으로 대피하세요. 대피 안내 <a>${esc(link.replace(/^https?:\/\//, '').slice(0, 38))}…</a></p>`;
     el.hidden = false; if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
-    el.onclick = () => { el.hidden = true; history.replaceState(null, '', link.replace(location.origin, '')); boot(true); };
-    setTimeout(() => { el.hidden = true; }, 12000);
+    el.onclick = () => { leave(el); history.replaceState(null, '', link.replace(location.origin, '')); boot(true); };
+    show(el); el.style.animation = 'none'; el.offsetHeight; el.style.animation = '';
+    setTimeout(() => { leave(el); }, 12000);
   }
 
   /* ================= 시작 ================= */
