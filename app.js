@@ -9,7 +9,7 @@
   const CONFIG = {
     name: '세이프웨이',
     // 로고: 둥근 바탕 안에 바깥으로 꺾여 나가는 길(화살표)
-    logoSvg: '<svg viewBox="0 0 24 24"><g transform="translate(0 .55)"><path d="M7.4 19h6.1a3.35 3.35 0 0 0 0-6.7h-2.9a3.65 3.65 0 0 1 0-7.3H17.2"/><path d="M14.2 2 17.2 5 14.2 8"/><circle cx="7.4" cy="19" r="1.7" fill="currentColor" stroke="none"/></g></svg>',
+    logoSvg: '<svg viewBox="0 0 24 24"><g transform="translate(0 .55)"><path d="M7.4 19h6.1a3.35 3.35 0 0 0 0-6.7h-2.9a3.65 3.65 0 0 1 0-7.3H17.2"/><path d="M14.2 2 17.2 5 14.2 8"/><circle class="lg-dot" cx="7.4" cy="19" r="1.7" stroke="none"/></g></svg>',
     tiles: 'https://tiles.openfreemap.org/planet',
     glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
     routing: 'https://routing.openstreetmap.de/routed-foot/route/v1/driving/',
@@ -27,11 +27,11 @@
   // 지도 아이콘: 흰 테두리 동그라미 안에 채워진 흰 아이콘
   const CATS = {
     shelter: { label: '대피장소', color: '#2F6FE4', d: 'M12 3.4 3.6 10.3c-.4.3-.6.8-.6 1.3v8.1c0 .6.5 1.1 1.1 1.1h5.1v-5.6h6.8v5.6h5.1c.6 0 1.1-.5 1.1-1.1v-8.1c0-.5-.2-1-.6-1.3z' },
-    fire: { label: '소방서', color: '#F2541B', d: 'M12.6 2.2c3.7 4.3 7.4 7 7.4 11.6a8 8 0 0 1-16 0c0-3.4 2-5.9 3.4-7.9.3 2.4 1.3 3.6 2.6 3.8.2-2.7.6-4.9 2.6-7.5z' },
+    fire: { label: '소방서', color: '#F2541B', bg: '#171717', ring: '#F2541B', glyph: '#F2541B', d: 'M12.6 2.2c3.7 4.3 7.4 7 7.4 11.6a8 8 0 0 1-16 0c0-3.4 2-5.9 3.4-7.9.3 2.4 1.3 3.6 2.6 3.8.2-2.7.6-4.9 2.6-7.5z' },
     hospital: { label: '병원', color: '#14A356', d: 'M9.6 3.5h4.8c.4 0 .7.3.7.7v4.9H20c.4 0 .7.3.7.7v4.8c0 .4-.3.7-.7.7h-4.9V20c0 .4-.3.7-.7.7H9.6c-.4 0-.7-.3-.7-.7v-4.7H4c-.4 0-.7-.3-.7-.7V9.8c0-.4.3-.7.7-.7h4.9V4.2c0-.4.3-.7.7-.7z' },
     pharmacy: { label: '약국', color: '#8A55F0', d: 'M7.6 7.4h8.8a4.6 4.6 0 0 1 0 9.2H7.6a4.6 4.6 0 0 1 0-9.2z', rot: -45, line: 'M12 7.4v9.2' }
   };
-  function glyphSvg(k) { const v = CATS[k]; return `<svg viewBox="0 0 24 24"><g ${v.rot ? `transform="rotate(${v.rot} 12 12)"` : ''}><path d="${v.d}" fill="#fff"/>${v.line ? `<path d="${v.line}" stroke="${v.color}" stroke-width="1.8" fill="none"/>` : ''}</g></svg>`; }
+  function glyphSvg(k) { const v = CATS[k]; return `<svg viewBox="0 0 24 24"><g ${v.rot ? `transform="rotate(${v.rot} 12 12)"` : ''}><path d="${v.d}" fill="${v.glyph || '#fff'}"/>${v.line ? `<path d="${v.line}" stroke="${v.color}" stroke-width="1.8" fill="none"/>` : ''}</g></svg>`; }
   const SUBCLASS = { fire: ['fire_station'], hospital: ['hospital'], pharmacy: ['pharmacy'], shelter: ['park', 'school'] };
 
   /* ================= 도우미 ================= */
@@ -57,6 +57,7 @@
   function fetchJSON(url, opt, ms) { const c = new AbortController(); const t = setTimeout(() => c.abort(), ms || 9000); return fetch(url, Object.assign({ signal: c.signal }, opt || {})).then(r => { clearTimeout(t); if (!r.ok) throw new Error(r.status); return r.json(); }); }
   const IC = {
     back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+    expand: '<svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
     close: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
     arrow: '<svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
     walk: '<svg viewBox="0 0 24 24"><circle cx="13" cy="4" r="1.8"/><path d="M9 21l2.5-6.5L14 17v4M10 9.5l3-2 2.5 3 2.5 1M11.5 14.5 12.5 8.5 9 10l-1 3"/></svg>',
@@ -119,6 +120,9 @@
   function motionOn() { return document.documentElement.dataset.motion !== 'off'; }
   mqDark.addEventListener && mqDark.addEventListener('change', applyLook);
   mqMotion.addEventListener && mqMotion.addEventListener('change', applyLook);
+  // 일부 앱 내 브라우저는 처음 몇 순간 모드를 늦게 알려줘서, 다시 보일 때·잠시 뒤에도 한 번 더 확인
+  addEventListener('pageshow', applyLook); document.addEventListener('visibilitychange', () => { if (!document.hidden) applyLook(); });
+  setTimeout(applyLook, 400); setTimeout(applyLook, 1500);
 
   /* ================= 지도 ================= */
   let map, styleTheme = null, meMarker, fireMarker, boundaryMarker, destMarker;
@@ -128,7 +132,7 @@
     const name = ['coalesce', ['get', 'name:ko'], ['get', 'name']];
     return {
       version: 8, glyphs: CONFIG.glyphs,
-      sources: { omt: { type: 'vector', url: CONFIG.tiles, attribution: '© OpenStreetMap · OpenFreeMap' } },
+      sources: { omt: { type: 'vector', url: CONFIG.tiles, attribution: '© OpenStreetMap, OpenFreeMap' } },
       layers: [
         { id: 'bg', type: 'background', paint: { 'background-color': c.bg } },
         { id: 'park', type: 'fill', source: 'omt', 'source-layer': 'park', paint: { 'fill-color': c.park } },
@@ -149,12 +153,13 @@
     Object.entries(CATS).forEach(([k, v]) => {
       const sz = 48, cv = document.createElement('canvas'); cv.width = cv.height = sz * 2; const x = cv.getContext('2d'); x.scale(2, 2);
       x.shadowColor = 'rgba(0,0,0,.18)'; x.shadowBlur = 4; x.shadowOffsetY = 1;
-      x.beginPath(); x.arc(sz / 2, sz / 2, sz / 2 - 4, 0, Math.PI * 2); x.fillStyle = '#fff'; x.fill();
+      // 소방서는 테두리를 1.25배 두께로 바깥쪽에 두르고(안쪽 크기는 그대로) 검정 바탕에 붉은 불
+      x.beginPath(); x.arc(sz / 2, sz / 2, v.ring ? sz / 2 - 3.4 : sz / 2 - 4, 0, Math.PI * 2); x.fillStyle = v.ring || '#fff'; x.fill();
       x.shadowColor = 'transparent';
-      x.beginPath(); x.arc(sz / 2, sz / 2, sz / 2 - 6.5, 0, Math.PI * 2); x.fillStyle = v.color; x.fill();
+      x.beginPath(); x.arc(sz / 2, sz / 2, sz / 2 - 6.5, 0, Math.PI * 2); x.fillStyle = v.bg || v.color; x.fill();
       x.save(); const g = 22, s2 = g / 24; x.translate((sz - g) / 2, (sz - g) / 2); x.scale(s2, s2);
       if (v.rot) { x.translate(12, 12); x.rotate(v.rot * Math.PI / 180); x.translate(-12, -12); }
-      x.fillStyle = '#fff'; x.fill(new Path2D(v.d));
+      x.fillStyle = v.glyph || '#fff'; x.fill(new Path2D(v.d));
       if (v.line) { x.strokeStyle = v.color; x.lineWidth = 1.8; x.stroke(new Path2D(v.line)); }
       x.restore();
       if (map.hasImage('cat-' + k)) map.removeImage('cat-' + k);
@@ -217,7 +222,7 @@
     map.on('click', e => { const hit = map.queryRenderedFeatures(e.point, { layers: ['poi'] }); if (!hit.length && S.sheet === 'place') closeSheet(); });
     longPress();
     const el = document.createElement('div'); el.className = 'me'; el.innerHTML = '<div class="halo"></div><div class="cone"></div><div class="core"></div>';
-    meMarker = new maplibregl.Marker({ element: el, rotationAlignment: 'map' });
+    meMarker = new maplibregl.Marker({ element: el, rotationAlignment: 'map', className: 'me-mk' });
   }
   function dur(ms) { return motionOn() ? Math.round(ms * .8) : 0; }
   // 지도 움직임도 화면과 같은 스프링 곡선(감쇠 1, 튕김 없음)
@@ -338,7 +343,7 @@
     const pill = $('#statusPill'); const live = S.inc && S.inc.status !== 'out';
     pill.classList.toggle('alert', !!live); pill.classList.toggle('quiet', !S.inc);
     $('#statusTitle').textContent = live ? incText(S.inc) + ' 화재' : (S.inc ? incText(S.inc) + ' 화재 진화' : CONFIG.name);
-    $('#statusSub').textContent = live ? fireWhere(S.inc) + ' · ' + hhmm(S.inc.updated) + ' 갱신' : (S.inc ? hhmm(S.inc.updated) + ' 진화 완료 · 출입 통제 중' : '주변 화재 없음');
+    $('#statusSub').innerHTML = live ? esc(fireWhere(S.inc)) + '<i class="sep"></i>' + hhmm(S.inc.updated) + ' 갱신' : (S.inc ? hhmm(S.inc.updated) + ' 진화 완료<i class="sep"></i>출입 통제 중' : '주변 화재 없음');
     if (S.em) renderEm();
   }
   $('#statusPill').onclick = () => { if (S.inc) openIncidentCard(); };
@@ -348,7 +353,7 @@
     const d = S.pos ? dist(S.pos.c, g.c) : null;
     openSheet('inc', `<div class="place-head"><div><span class="tag ${live ? 'danger' : 'safe'}"><i></i>${live ? '화재 발생' : '진화 완료'}</span><h3>${esc(S.inc.b.name)}</h3></div></div>
       <div class="meta"><span>발화 <b>${esc(fireWhere(S.inc))}</b></span><span>${hhmm(S.inc.updated)} 갱신</span>${d != null ? `<span class="walk">${IC.walk}${fmtDist(d)}</span>` : ''}</div>
-      ${live ? `<div class="note">${IC.info}<span>진한 주황 원(반경 ${g.dangerR}m)은 붕괴·낙하물 위험 구역, 바깥 점선(반경 ${g.cautionR}m)은 소방 통제 구역이에요.</span></div>` : `<div class="note">${IC.info}<span>건물 출입은 관계 기관 안내가 있을 때까지 통제돼요.</span></div>`}
+      ${live ? `<div class="note">${IC.info}<span>진한 주황 원(반경 ${g.dangerR}m)은 붕괴나 낙하물 위험 구역, 바깥 점선(반경 ${g.cautionR}m)은 소방 통제 구역이에요.</span></div>` : `<div class="note">${IC.info}<span>건물 출입은 관계 기관 안내가 있을 때까지 통제돼요.</span></div>`}
       <div class="btnrow"><button class="btn light" id="ic-plan">${IC.doc}피난안내도</button>${live ? `<button class="btn dark" id="ic-go">${IC.walk}안전한 곳으로</button>` : `<button class="btn dark" id="ic-care">회복 지원</button>`}</div>`);
     $('#ic-plan').onclick = () => openPlan();
     if ($('#ic-go')) $('#ic-go').onclick = () => { closeSheet(); enterEm({ outside: true }); planEvac(); };
@@ -419,12 +424,12 @@
     const live = S.inc.status !== 'out';
     $('#emBand').classList.toggle('done', !!S.em.arrived || !live);
     $('#emTitle').textContent = S.em.arrived ? '대피 완료' : (live ? '긴급 대피 모드' : '화재 진화');
-    $('#emSub').textContent = incText(S.inc) + ' · 발화 ' + fireWhere(S.inc);
+    $('#emSub').innerHTML = esc(incText(S.inc)) + '<i class="sep"></i>발화 ' + esc(fireWhere(S.inc));
     $('#emTime').textContent = hhmm(S.inc.updated) + ' 갱신';
     let gtxt;
     if (S.em.arrived) gtxt = `안전한 곳에 도착했어요.<small>현장 안내가 있을 때까지 이곳에서 기다려 주세요.</small>`;
     else if (S.em.outside) gtxt = S.nav ? `경로를 따라 이동하세요.<small>주황 구간은 위험 구역이에요. 파란 구간부터 안전해요.</small>` : `위험 구역 밖으로 이동하세요.<small>안전한 곳까지 걸어서 안내할게요.</small>`;
-    else { const fl = S.em.floor; if (fl) { const r = Plan.render(S.inc.b, fl, { roomId: S.em.room, fire: S.inc }); gtxt = esc(r.text) + `<small>${Plan.floorText(fl)} 기준 · 엘리베이터는 타지 마세요.</small>`; } else gtxt = `엘리베이터 대신 계단으로 대피하세요.<small>피난안내도에서 지금 계신 층을 고르면 경로를 알려드려요.</small>`; }
+    else { const fl = S.em.floor; if (fl) { const r = Plan.render(S.inc.b, fl, { roomId: S.em.room, fire: S.inc }); gtxt = esc(r.text) + `<small>${Plan.floorText(fl)} 기준이에요. 엘리베이터는 타지 마세요.</small>`; } else gtxt = `엘리베이터 대신 계단으로 대피하세요.<small>피난안내도에서 지금 계신 층을 고르면 경로를 알려드려요.</small>`; }
     $('#emGuide').innerHTML = gtxt;
     $('#btnExit').hidden = !!S.em.outside;
     $('#btnPlan').hidden = !!S.nav;
@@ -434,7 +439,7 @@
   $('#btnExit').onclick = () => askExit();
   $('#btnEndEm').onclick = () => {
     modal(`<h3>대피 모드를 끝낼까요?</h3><p>안전한 곳에 있다면 끝내도 돼요. 화재 정보는 지도에 계속 표시돼요.</p><div class="btns"><button class="btn light" id="m-no">계속 대피</button><button class="btn dark" id="m-yes">끝내기</button></div>`);
-    $('#m-no').onclick = closeModal; $('#m-yes').onclick = () => { closeModal(); endNav(); exitEm(); };
+    $('#m-no').onclick = closeModal; $('#m-yes').onclick = () => { closeModal(); endNav(); exitEm(); setTimeout(showCareCard, 350); };
   };
   function askExit() {
     modal(`<div class="mi" style="background:var(--safe-soft);color:var(--safe)">${IC.exit}</div><h3>건물 밖으로 나오셨나요?</h3><p>나오셨다면 위험 구역을 피해 가까운 대피장소까지 안내할게요.</p><div class="btns"><button class="btn light" id="m-no">아직이요</button><button class="btn safe" id="m-yes">네, 나왔어요</button></div>`);
@@ -523,7 +528,7 @@
     map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 }); map.fitBounds(b, { padding: { top: 110, bottom: 400, left: 50, right: 50 }, maxZoom: 17.2, duration: dur(800), bearing: 0 });
     setCam('free');
     const destName = r.dest ? r.dest.name : '도착지';
-    openSheet('route', `<h4>${esc(destName)}까지</h4><div class="muted" style="font-size:.85rem">${r.dest && r.dest.sub === 'school' ? '학교 운동장 · 넓은 공터' : r.dest && r.dest.sub === 'open' ? '통제 구역 밖' : '공원 · 넓은 공터'}</div>
+    openSheet('route', `<h4>${esc(destName)}까지</h4><div class="muted" style="font-size:.85rem">${r.dest && r.dest.sub === 'school' ? '넓은 학교 운동장' : r.dest && r.dest.sub === 'open' ? '통제 구역 밖' : '넓은 공원'}</div>
       <div class="trip" style="--split:${Math.round(sp.frac * 100)}%"><div class="trip-top"><span>지금</span><b>도보 ${fmtMin(r.dist)}</b><span>${hhmm(Date.now() + r.dist / CONFIG.walk * 1000)} 도착</span></div>
       <div class="trip-line"><span class="bar"></span><span class="end a"></span><span class="mid">${IC.shield}</span><span class="end b"></span></div>
       <div class="trip-bot"><span>${S.em && !S.em.outside ? '건물 출구' : '현재 위치'}</span><span>${fmtDist(r.dist)}</span><span>${esc(destName)}</span></div></div>
@@ -545,7 +550,7 @@
     map.setPaintProperty('route', 'line-gradient', grad);
     map.setPaintProperty('route-glow', 'line-color', sp.frac > 0 ? '#F25623' : '#406EB7');
     if (boundaryMarker) boundaryMarker.remove(); boundaryMarker = null;
-    if (sp.pt && sp.frac < .999) { const el = document.createElement('div'); el.className = 'boundary-tag'; el.textContent = '여기부터 안전 구역'; boundaryMarker = new maplibregl.Marker({ element: el, offset: [0, -16] }).setLngLat(sp.pt).addTo(map); }
+    if (sp.pt && sp.frac < .999 && !(S.nav && S.nav.inSafe)) { const el = document.createElement('div'); el.className = 'boundary-tag'; el.textContent = '여기부터 안전 구역'; boundaryMarker = new maplibregl.Marker({ element: el, offset: [0, -16] }).setLngLat(sp.pt).addTo(map); }
     if (destMarker) destMarker.remove(); const de = document.createElement('div'); de.className = 'dest-pin'; de.textContent = r.dest ? r.dest.name : '도착'; destMarker = new maplibregl.Marker({ element: de, anchor: 'bottom', offset: [0, -6] }).setLngLat(r.coords[r.coords.length - 1]).addTo(map);
   }
 
@@ -594,7 +599,7 @@
   }
   function renderNavBar() {
     if (!S.nav) return; const n = S.nav; const rem = n.remaining != null ? n.remaining : n.r.dist;
-    const body = `<div class="navbar"><div><div class="big">${fmtMin(rem)}<small>${fmtDist(rem)}</small></div><div class="muted" style="font-size:.82rem">${hhmm(Date.now() + rem / CONFIG.walk * 1000)} 도착 · ${esc(n.r.dest ? n.r.dest.name : '')}</div></div><span class="grow"></span>${S.em ? '<a class="btn round call" href="tel:119" aria-label="119 전화">119</a>' : ''}<button class="btn light" id="nv-end" style="height:3rem">안내 종료</button></div>`;
+    const body = `<div class="navbar"><div><div class="big">${fmtMin(rem)}<small>${fmtDist(rem)}</small></div><div class="muted" style="font-size:.82rem">${hhmm(Date.now() + rem / CONFIG.walk * 1000)} 도착<i class="sep"></i>${esc(n.r.dest ? n.r.dest.name : '')}</div></div><span class="grow"></span>${S.em ? '<a class="btn round call" href="tel:119" aria-label="119 전화">119</a>' : ''}<button class="btn light" id="nv-end" style="height:3rem">안내 종료</button></div>`;
     openSheet('nav', body);
     $('#nv-end').onclick = () => endNav();
   }
@@ -608,8 +613,12 @@
       if (!next.said && d < 35) { next.said = true; say(next.st.maneuver.type === 'arrive' ? '잠시 후 목적지에 도착해요.' : Math.max(10, Math.round(d / 10) * 10) + '미터 앞에서 ' + (tx.t === '직진' ? '직진하세요.' : tx.t + ' 가세요.')); }
     } else { main = fmtDist(n.remaining) + ' 직진'; sub = n.r.dest ? n.r.dest.name : ''; icon = 'straight'; }
     const inSafe = pr.along >= n.sp.along;
+    if (inSafe && !n.inSafe) { n.inSafe = true; if (boundaryMarker) { const bm = boundaryMarker; boundaryMarker = null; bm.getElement().classList.add('bye'); setTimeout(() => bm.remove(), 300); } }
+    // 방향을 바꾼 뒤 직진이 길면 '앞으로 얼마 직진'
+    const passed = n.steps.filter(s => !s.passed && s.along <= pr.along - 3 && s.st.maneuver.type !== 'depart' && s.st.maneuver.type !== 'arrive');
+    passed.forEach(s => { s.passed = true; const m = s.st.maneuver.modifier; const nx = n.steps.find(t => t.along > s.along + 1); const gap = (nx ? nx.along : pr.total) - pr.along; if (m && m !== 'straight' && gap >= 80) setTimeout(() => { if (S.nav === n) sayAfter('앞으로 ' + Math.round(gap / 10) * 10 + '미터 직진이에요.'); }, 1800); });
     $('#navTop').className = inSafe ? 'safe' : 'danger';
-    $('#navIcon').innerHTML = IC.turn[icon] || IC.turn.straight; $('#navMain').textContent = main; $('#navSubT').textContent = inSafe ? '안전 구역 · ' + sub : '위험 구역 · 주변을 살피며 이동하세요';
+    $('#navIcon').innerHTML = IC.turn[icon] || IC.turn.straight; $('#navMain').textContent = main; $('#navSubT').innerHTML = inSafe ? '안전 구역<i class="sep"></i>' + esc(sub) : '위험 구역<i class="sep"></i>주변을 살피며 이동하세요';
     if (!n.safeSaid && inSafe) { n.safeSaid = true; say('안전 구역에 들어왔어요. 계속 이동하세요.'); toast('안전 구역에 들어왔어요'); }
     // 경로 이탈
     if (S.set.loc !== 'sim') { if (pr.off > 40) n.offCount++; else n.offCount = 0; if (n.offCount >= 3) { n.offCount = -10; toast('경로를 다시 찾고 있어요'); bestRoute(S.pos.c, n.r.coords[n.r.coords.length - 1], n.g).then(r2 => { r2.dest = n.r.dest; n.r = r2; n.steps = (r2.steps || []).map(st => ({ st, along: project(r2.coords, st.maneuver.location).along, said: false })); n.sp = n.g ? splitAt(r2.coords, n.g) : { frac: 0, along: 0 }; drawRoute(r2, n.g); }); } }
@@ -621,7 +630,7 @@
     endNav(true); say('안전한 곳에 도착했어요.');
     if (S.em) { S.em.arrived = true; S.em.outside = true; renderEm(); }
     modal(`<div class="mi" style="background:var(--safe-soft);color:var(--safe)">${IC.shield}</div><h3>안전한 곳에 도착했어요</h3><p>${esc(dest ? dest.name : '')}에서 현장 안내를 기다려 주세요. 다치거나 연기를 마셨다면 바로 119에 알리세요.</p><div class="btns"><a class="btn light" href="tel:119">119 전화</a><button class="btn dark" id="m-ok">확인</button></div>`);
-    $('#m-ok').onclick = closeModal;
+    $('#m-ok').onclick = () => { closeModal(); if (!S.em && S.inc) setTimeout(showCareCard, 350); };
   }
   function endNav(silent) {
     if (simTimer) { clearInterval(simTimer); simTimer = null; }
@@ -638,6 +647,7 @@
   if (window.speechSynthesis) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
   function unlockVoice() { if (voiceReady || !window.speechSynthesis) return; try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); voiceReady = true; } catch (e) { } }
   function say(t) { if (!S.set.voice || !window.speechSynthesis || !t) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'ko-KR'; if (koVoice) u.voice = koVoice; u.rate = 1.05; speechSynthesis.speak(u); } catch (e) { } }
+  function sayAfter(t, k) { k = k || 0; try { if (window.speechSynthesis && speechSynthesis.speaking && k < 8) { setTimeout(() => sayAfter(t, k + 1), 700); return; } } catch (e) { } say(t); }
   function renderVoiceBtn() { $('#btnVoice').innerHTML = S.set.voice ? IC.sound : IC.mute; }
   $('#btnVoice').onclick = () => { S.set.voice = !S.set.voice; saveSet(); renderVoiceBtn(); toast(S.set.voice ? '음성 안내를 켰어요' : '음성 안내를 껐어요'); if (!S.set.voice && window.speechSynthesis) speechSynthesis.cancel(); };
 
@@ -655,7 +665,7 @@
   let selMarker = null;
   function pinPlace(pl) {
     unpinPlace(true);
-    const el = document.createElement('div'); el.className = 'selpin'; el.style.setProperty('--c', CATS[pl.cat].color);
+    const el = document.createElement('div'); el.className = 'selpin'; el.style.setProperty('--c', CATS[pl.cat].bg || CATS[pl.cat].color); if (CATS[pl.cat].ring) el.style.setProperty('--ring', CATS[pl.cat].ring);
     el.innerHTML = `<span class="sp-shadow"></span><span class="sp-body">${glyphSvg(pl.cat)}</span><span class="sp-label" data-t="${esc(pl.name)}">${esc(pl.name)}</span>`;
     el.style.setProperty('--s0', pinScale());
     selMarker = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat(pl.c).addTo(map);
@@ -675,7 +685,7 @@
   function openPlace(pl) {
     if (!pl) return; S.selPlace = pl; pinPlace(pl);
     const d = S.pos ? dist(S.pos.c, pl.c) : null;
-    const typeTxt = { shelter: pl.sub === 'school' ? '대피장소 · 학교 운동장' : '대피장소 · 공원', fire: '소방서', hospital: '병원', pharmacy: '약국' }[pl.cat];
+    const typeTxt = { shelter: pl.sub === 'school' ? '대피장소<i class="sep"></i>학교 운동장' : '대피장소<i class="sep"></i>공원', fire: '소방서', hospital: '병원', pharmacy: '약국' }[pl.cat];
     let inDanger = false; if (S.inc && S.inc.status !== 'out') { const g = incGeo(S.inc); inDanger = dist(pl.c, g.c) <= g.cautionR; }
     const ph = phoneOf(pl);
     openSheet('place', `<div class="pc-head"><div class="tt"><h3>${esc(pl.name)}</h3><div class="pc-sub">${typeTxt}</div></div><button class="pc-x" id="pl-x" aria-label="닫기">${IC.close}</button></div>
@@ -714,7 +724,7 @@
     const g = S.inc && S.inc.status !== 'out' ? incGeo(S.inc) : null;
     const body = `<div class="list-head"><h4>가까운 ${CATS[S.cat].label}</h4><div class="basis" id="basis"><button data-b="me" class="${S.listBase === 'me' ? 'on' : ''}">내 위치 기준</button><button data-b="map" class="${S.listBase === 'map' ? 'on' : ''}">현재 지도 기준</button></div></div>
       <div class="muted" style="font-size:.82rem">${useMe ? '내 위치에서 가까운 순' : (S.listBase === 'me' ? '위치를 찾지 못해 지도 가운데에서 가까운 순' : '지금 화면 안, 가운데에서 가까운 순')}</div>
-      <div class="list">${all.length ? all.map((p, i) => `<button class="row" data-i="${i}"><span class="ic" style="background:${CATS[p.cat].color}">${glyphSvg(p.cat)}</span><span class="tx"><b>${esc(p.name)}</b><small>${g && dist(p.c, g.c) <= g.cautionR ? '통제 구역 안 · ' : ''}${S.pos ? '도보 ' + fmtMin(dist(S.pos.c, p.c)) : ''}</small></span><span class="rt">${fmtDist(S.pos ? dist(S.pos.c, p.c) : p.d)}</span></button>`).join('') : '<div class="note">' + IC.info + '<span>' + (useMe ? '근처에서 찾지 못했어요. ' : '이 화면 안에는 없어요. ') + '지도를 움직이거나 축소해 보세요.</span></div>'}</div>`;
+      <div class="list">${all.length ? all.map((p, i) => `<button class="row" data-i="${i}"><span class="ic" style="background:${CATS[p.cat].bg || CATS[p.cat].color}${CATS[p.cat].ring ? ';box-shadow:0 0 0 3px ' + CATS[p.cat].ring + ' inset' : ''}">${glyphSvg(p.cat)}</span><span class="tx"><b>${esc(p.name)}</b><small>${g && dist(p.c, g.c) <= g.cautionR ? '통제 구역 안<i class="sep"></i>' : ''}${S.pos ? '도보 ' + fmtMin(dist(S.pos.c, p.c)) : ''}</small></span><span class="rt">${fmtDist(S.pos ? dist(S.pos.c, p.c) : p.d)}</span></button>`).join('') : '<div class="note">' + IC.info + '<span>' + (useMe ? '근처에서 찾지 못했어요. ' : '이 화면 안에는 없어요. ') + '지도를 움직이거나 축소해 보세요.</span></div>'}</div>`;
     if (S.sheet === 'list') { $('#sheetBody').innerHTML = '<div class="sh-in">' + body + '</div>'; sheetTo(SH.state || 'half'); } else openSheet('list', body);
     document.querySelectorAll('#basis button').forEach(b => b.onclick = () => { S.listBase = b.dataset.b; listCat(); });
     document.querySelectorAll('#sheetBody .row').forEach(b => b.onclick = () => { const p = all[+b.dataset.i]; map.jumpTo({ zoom: Math.max(map.getZoom(), 16.5) }); openPlace(p); });
@@ -748,7 +758,8 @@
     $('#sheetBody').scrollTop = 0; $('#sheetBody').classList.remove('scrolled');
     if (!was) { sh.classList.remove('anim'); sh.style.transform = 'translateY(' + $('#app').clientHeight + 'px)'; sh.classList.add('open'); sh.offsetHeight; }
     sh.setAttribute('aria-hidden', 'false'); sheetTo('half');
-    $('#fabs').style.opacity = '0'; $('#fabs').style.pointerEvents = 'none';
+    if (kind === 'nav') { $('#fabs').style.opacity = ''; $('#fabs').style.pointerEvents = ''; $('#fabs').style.bottom = (sheetMetrics().half + 14) + 'px'; }
+    else { $('#fabs').style.opacity = '0'; $('#fabs').style.pointerEvents = 'none'; }
   }
   function closeSheet() {
     const sh = $('#sheet'); const wasPlace = S.sheet === 'place'; S.sheet = null; SH.state = null; const tok = ++SH.tok;
@@ -757,7 +768,7 @@
       setTimeout(() => { if (tok === SH.tok) { sh.classList.remove('open'); sh.setAttribute('aria-hidden', 'true'); } }, motionOn() ? 500 : 0);
     }
     if (wasPlace || S.selPlace) { S.selPlace = null; unpinPlace(); }
-    $('#fabs').style.opacity = ''; $('#fabs').style.pointerEvents = '';
+    $('#fabs').style.opacity = ''; $('#fabs').style.pointerEvents = ''; $('#fabs').style.bottom = '';
     if (S.preview && !S.nav) { S.preview = null; drawRoute(); }
   }
   (function sheetDrag() {
@@ -828,15 +839,16 @@
     function draw() {
       const f = st.floor;
       let h = `<div class="eyebrow" style="margin:2px 0 8px">지금 계신 층을 고르세요</div><div class="seg" id="flSeg">${floors.map(x => `<button data-f="${x}" class="${x === f ? 'on' : ''} ${x === S.inc.floor ? 'fire' : ''}">${Plan.floorShort(x)}</button>`).join('')}</div>`;
-      if (!f) { h = `<div class="plan-guide" style="margin-top:0"><b>엘리베이터 대신 계단으로 대피하세요.</b><small>발화 위치 ${esc(fireWhere(S.inc))} · 지금 계신 층을 고르면 그 층의 피난안내도와 대피 경로를 보여드려요.</small></div><div class="eyebrow" style="margin:18px 0 10px">지금 계신 층</div><div class="flgrid" id="flSeg">${floors.map(x => `<button data-f="${x}" class="${x === S.inc.floor ? 'fire' : ''}">${Plan.floorShort(x)}${x === S.inc.floor ? '<i>발화</i>' : ''}</button>`).join('')}</div>`; $('#planBody').innerHTML = h; bind(); return; }
-      if (false) { h += `<div class="plan-guide"><b>엘리베이터 대신 계단으로 대피하세요.</b><small>발화 위치 ${esc(fireWhere(S.inc))} · 층을 고르면 그 층의 안내도와 대피 경로를 보여드려요.</small></div>`; $('#planBody').innerHTML = h; bind(); return; }
+      if (!f) { h = `<div class="plan-guide" style="margin-top:0"><b>엘리베이터 대신 계단으로 대피하세요.</b><small>발화 위치 ${esc(fireWhere(S.inc))}<br>지금 계신 층을 고르면 그 층의 피난안내도와 대피 경로를 보여드려요.</small></div><div class="eyebrow" style="margin:18px 0 10px">지금 계신 층</div><div class="flgrid" id="flSeg">${floors.map(x => `<button data-f="${x}" class="${x === S.inc.floor ? 'fire' : ''}">${Plan.floorShort(x)}${x === S.inc.floor ? '<i>발화</i>' : ''}</button>`).join('')}</div>`; $('#planBody').innerHTML = h; bind(); return; }
+      if (false) { h += `<div class="plan-guide"><b>엘리베이터 대신 계단으로 대피하세요.</b><small>발화 위치 ${esc(fireWhere(S.inc))}<br>층을 고르면 그 층의 안내도와 대피 경로를 보여드려요.</small></div>`; $('#planBody').innerHTML = h; bind(); return; }
       const photo = LS.get(photoKey(b.id, f), null);
       const r = Plan.render(b, f, { roomId: st.room, fire: S.inc });
       h += `<div class="eyebrow" style="margin:4px 0 8px">어디에 계세요?</div><div class="seg rooms" id="rmSeg"><button data-r="" class="${!st.room ? 'on' : ''}">잘 모르겠어요</button>${r.rooms.map(x => `<button data-r="${x.id}" class="${x.id === st.room ? 'on' : ''}">${esc(x.name)}</button>`).join('')}</div>`;
-      h += `<div class="plan-guide"><b>${photo ? '안내도의 빨간 화살표를 따라 대피하세요.' : esc(r.text)}</b><small>${Plan.floorText(f)}${f === S.inc.floor ? ' · 불이 난 층이에요. 낮은 자세로, 지나온 문은 닫으세요.' : (Plan.floorNum(f) > Plan.floorNum(S.inc.floor) ? ' · 불이 난 층보다 위예요. 연기에 주의하세요.' : '')}</small></div>`;
+      h += `<div class="plan-guide"><b>${photo ? '안내도의 빨간 화살표를 따라 대피하세요.' : esc(r.text)}</b><small>${Plan.floorText(f)}${f === S.inc.floor ? ', 불이 난 층이에요. 낮은 자세로, 지나온 문은 닫으세요.' : (Plan.floorNum(f) > Plan.floorNum(S.inc.floor) ? ', 불이 난 층보다 위예요. 연기에 주의하세요.' : '')}</small></div>`;
       h += `<div class="zoombox" id="zb"><div class="zin" id="zin">${photo ? `<img src="${photo}" alt="${esc(b.name)} ${Plan.floorText(f)} 피난안내도">` : r.svg}</div><div class="zoomhint"><button data-z="-1">−</button><button data-z="1">+</button></div></div>`;
-      h += `<div class="muted" style="font-size:.78rem;margin-top:8px;text-align:center">두 손가락으로 확대할 수 있어요</div>`;
+      h += `<div class="muted" style="font-size:.78rem;margin-top:8px;text-align:center">두 손가락으로 확대할 수 있어요</div><button class="btn line full" id="planFull" style="margin-top:12px">${IC.expand}전체 화면으로 보기</button>`;
       $('#planBody').innerHTML = h; bind(); zoomable($('#zb'), $('#zin'));
+      $('#planFull').onclick = () => openPlanFull(photo ? `<img src="${photo}" alt="">` : r.svg, Plan.floorText(f) + ' 피난안내도');
     }
     function bind() {
       document.querySelectorAll('#flSeg button').forEach(x => x.onclick = () => { st.floor = x.dataset.f; st.room = null; save(); draw(); });
@@ -847,19 +859,30 @@
     draw();
     return L;
   }
+  // 피난안내도 크게 보기: 앱 화면을 꽉 채우고 세로 높이에 맞춰 보여줌(좌우로 밀어 보기)
+  function openPlanFull(inner, title) {
+    const L = $('#layer'); const el = document.createElement('div'); el.className = 'planfull';
+    el.innerHTML = `<div class="lhead"><button class="back" id="pfBack" aria-label="뒤로">${IC.back}</button><div class="t">${esc(title)}</div></div><div class="zoombox full" id="pfBox"><div class="zin" id="pfIn">${inner}</div><div class="zoomhint"><button data-z="-1">−</button><button data-z="1">+</button></div></div><div class="pf-hint">두 손가락으로 확대하고 밀어서 볼 수 있어요</div>`;
+    L.appendChild(el); show(el);
+    const box = el.querySelector('#pfBox'), zin = el.querySelector('#pfIn');
+    const fit = () => { const w = box.clientWidth, h = box.clientHeight; const ar = 1000 / 760; if (w / h < ar) { zin.style.height = h + 'px'; zin.style.width = h * ar + 'px'; } else { zin.style.width = w + 'px'; zin.style.height = w / ar + 'px'; } };
+    fit(); zin.style.inset = 'auto'; zin.style.left = '0'; zin.style.top = '0'; zoomable(box, zin);
+    el.querySelector('#pfBack').onclick = () => leave(el, () => el.remove());
+  }
   function zoomable(box, inner) {
     let s = 1, x = 0, y = 0; const pts = new Map(); let start = null, lastTap = 0;
     const apply = (anim) => { inner.style.transition = anim && motionOn() ? 'transform .2s cubic-bezier(.32,.72,0,1)' : 'none'; inner.style.transform = `translate(${x}px,${y}px) scale(${s})`; };
-    const clamp = () => { const w = box.clientWidth, h = box.clientHeight; s = Math.max(1, Math.min(5, s)); x = Math.min(0, Math.max(w - w * s, x)); y = Math.min(0, Math.max(h - h * s, y)); };
+    const clamp = () => { const w = box.clientWidth, h = box.clientHeight, iw = inner.offsetWidth || w, ih = inner.offsetHeight || h; s = Math.max(1, Math.min(5, s)); x = iw * s <= w ? (w - iw * s) / 2 : Math.min(0, Math.max(w - iw * s, x)); y = ih * s <= h ? (h - ih * s) / 2 : Math.min(0, Math.max(h - ih * s, y)); };
     const zoomAt = (ns, cx, cy, anim) => { x = cx - (cx - x) * ns / s; y = cy - (cy - y) * ns / s; s = ns; clamp(); apply(anim); };
     box.addEventListener('pointerdown', e => { box.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); start = { s, x, y, pts: new Map(pts) };
       const now = Date.now(); if (pts.size === 1 && now - lastTap < 280) { const rc = box.getBoundingClientRect(); zoomAt(s > 1.5 ? 1 : 2.5, e.clientX - rc.left, e.clientY - rc.top, true); } lastTap = now; });
     box.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, [e.clientX, e.clientY]); const rc = box.getBoundingClientRect();
       const a = [...pts.values()], b = [...start.pts.values()];
       if (a.length >= 2 && b.length >= 2) { const d1 = Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]), d0 = Math.hypot(b[0][0] - b[1][0], b[0][1] - b[1][1]); const cx = (a[0][0] + a[1][0]) / 2 - rc.left, cy = (a[0][1] + a[1][1]) / 2 - rc.top; const c0x = (b[0][0] + b[1][0]) / 2 - rc.left, c0y = (b[0][1] + b[1][1]) / 2 - rc.top; const ns = start.s * d1 / d0; s = ns; x = cx - (c0x - start.x) * ns / start.s; y = cy - (c0y - start.y) * ns / start.s; clamp(); apply(); }
-      else if (a.length === 1 && b.length === 1 && s > 1) { x = start.x + a[0][0] - b[0][0]; y = start.y + a[0][1] - b[0][1]; clamp(); apply(); } });
+      else if (a.length === 1 && b.length === 1 && (s > 1 || inner.offsetWidth > box.clientWidth + 1 || inner.offsetHeight > box.clientHeight + 1)) { x = start.x + a[0][0] - b[0][0]; y = start.y + a[0][1] - b[0][1]; clamp(); apply(); } });
     const up = e => { pts.delete(e.pointerId); start = { s, x, y, pts: new Map(pts) }; };
     box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up);
+    x = (box.clientWidth - (inner.offsetWidth || box.clientWidth)) / 2; clamp(); apply();
     box.querySelectorAll('[data-z]').forEach(bt => { bt.addEventListener('pointerdown', e => e.stopPropagation()); bt.onclick = e => { e.stopPropagation(); zoomAt(s * (bt.dataset.z === '1' ? 1.6 : 1 / 1.6), box.clientWidth / 2, box.clientHeight / 2, true); }; });
   }
 
@@ -886,21 +909,21 @@
     { k: 'item', t: '두고 온 물건', ic: IC.box, c: 't-blue' },
     { k: 'body', t: '몸 상태', ic: IC.heart, c: 't-green' },
     { k: 'mind', t: '마음이 힘듦', ic: IC.mind, c: 't-purple' },
-    { k: 'comp', t: '보상·보험', ic: IC.won, c: 't-navy' },
+    { k: 'comp', t: '보상과 보험', ic: IC.won, c: 't-navy' },
     { k: 'family', t: '함께 있던 가족', ic: IC.family, c: 't-teal' },
-    { k: 'shop', t: '매장·영업 피해', ic: IC.store, c: 't-gray' }
+    { k: 'shop', t: '매장 영업 피해', ic: IC.store, c: 't-gray' }
   ];
   const DOCS = {
-    item: [{ k: 'itemPhoto', t: '두고 온 물건 사진', s: '있다면 올려 주세요. 없어도 괜찮아요.', opt: true }, { k: 'receipt', t: '구입 영수증', s: '고가품만 · 선택', opt: true }],
+    item: [{ k: 'itemPhoto', t: '두고 온 물건 사진', s: '있다면 올려 주세요. 없어도 괜찮아요.', opt: true }, { k: 'receipt', t: '구입 영수증', s: '고가품만, 선택', opt: true }],
     body: [{ k: 'diag', t: '진단서 또는 진료비 영수증', s: '병원에서 받은 서류' }],
-    comp: [{ k: 'id', t: '신분증', s: '앞면 사진' }, { k: 'bank', t: '통장 사본', s: '보상금 받을 계좌' }, { k: 'resident', t: '주민등록초본', s: '정부24에서 발급' }, { k: 'fireCert', t: '화재증명원', s: '관할 소방서 발급 · 정부24 신청 가능' }],
+    comp: [{ k: 'id', t: '신분증', s: '앞면 사진' }, { k: 'bank', t: '통장 사본', s: '보상금 받을 계좌' }, { k: 'resident', t: '주민등록초본', s: '정부24에서 발급' }, { k: 'fireCert', t: '화재증명원', s: '관할 소방서 발급, 정부24에서도 신청 가능' }],
     family: [{ k: 'familyCert', t: '가족관계증명서', s: '가족 대신 신청할 때만', opt: true }],
-    shop: [{ k: 'bizReg', t: '사업자등록증', s: '매장 피해 신청 시' }, { k: 'stock', t: '재고·피해 내역', s: '사진이나 목록' }]
+    shop: [{ k: 'bizReg', t: '사업자등록증', s: '매장 피해 신청 시' }, { k: 'stock', t: '재고와 피해 내역', s: '사진이나 목록' }]
   };
   const SIGNS = {
-    base: { t: '개인정보 수집·이용 동의', b: '지원 신청, 상담, 서류 확인을 위해 이름, 연락처, 사고 정보, 제출 서류를 수집해요. 지원이 끝난 뒤 정해진 기간이 지나면 파기해요.' },
+    base: { t: '개인정보 수집 및 이용 동의', b: '지원 신청, 상담, 서류 확인을 위해 이름, 연락처, 사고 정보, 제출 서류를 수집해요. 지원이 끝난 뒤 정해진 기간이 지나면 파기해요.' },
     comp: { t: '손해사정 위임 동의', b: '보상 청구에 필요한 손해액 확인과 서류 정리를 등록된 손해사정법인이 맡도록 동의해요. 청구는 본인 이름으로 이루어져요.' },
-    item: { t: '물품 회수·보관 위임', b: '출입이 허가된 뒤 담당자가 적어 주신 물건을 찾아 사진으로 기록하고 보관·전달하도록 맡겨요.' },
+    item: { t: '물품 회수와 보관 위임', b: '출입이 허가된 뒤 담당자가 적어 주신 물건을 찾아 사진으로 기록하고 보관하고 전달하도록 맡겨요.' },
     care: { t: '상담 기관 연계 동의', b: '재난심리회복지원센터 등 상담 기관에 연락처와 상황을 전달해 먼저 연락받는 데 동의해요.' }
   };
   const STEPS = ['접수', '상담', '서류 확인', '완료'];
@@ -911,9 +934,9 @@
       el.innerHTML = `<div class="phead"><span class="logo" data-logo style="width:3rem;height:3rem"></span></div>
         <div class="h1" style="margin-top:1.2rem">대피 후에도<br>곁에 있을게요</div>
         <p class="lead">두고 온 물건, 몸과 마음, 받을 수 있는 보상을 한 곳에서 도와드려요. 회원가입 없이 본인인증으로 시작해요.</p>
-        <div class="statcard"><div class="cols"><div><div class="n">6</div><div class="l">지원 항목</div></div><div><div class="n">0원</div><div class="l">안내·연결</div></div><div><div class="n o">3년</div><div class="l">보상 청구 기한</div></div></div>
+        <div class="statcard"><div class="cols"><div><div class="n">6</div><div class="l">지원 항목</div></div><div><div class="n">0원</div><div class="l">안내와 연결</div></div><div><div class="n o">3년</div><div class="l">보상 청구 기한</div></div></div>
         <div class="prog"><i style="width:100%"></i></div><div class="pl"><span>시민안전보험은 자동 가입, 청구는 직접</span></div></div>
-        <button class="cta" id="c-auth"><span><b>간편인증으로 시작</b><small>PASS · 카카오 · 네이버 · 토스</small></span><span class="go">${IC.arrow}</span></button>`;
+        <button class="cta" id="c-auth"><span><b>간편인증으로 시작</b><small>PASS, 카카오, 네이버, 토스</small></span><span class="go">${IC.arrow}</span></button>`;
       $('#c-auth').onclick = authFlow; fillLogos(); return;
     }
     const act = S.cases.filter(c => c.state !== 'done' && c.state !== 'closed');
@@ -930,7 +953,7 @@
     }
     h += `<div class="grid2" style="margin-top:10px"><button class="minicard" id="c-new2"><div class="n">${IC.pen}</div><b>새로 신청</b><div class="l">다른 걱정이 생겼다면</div></button><button class="minicard dark" id="c-docs"><div class="n">${IC.doc}</div><b>서류 제출</b><div class="l">필요한 서류 올리기</div></button></div>`;
     h += `<div class="sec">내 신청 <span class="muted" style="font-size:.8rem">${S.cases.length}건</span></div>`;
-    h += S.cases.length ? S.cases.map((c, i) => `<button class="case" data-i="${i}"><div class="k">${STEPS[stepIndex(c)]}${c.state === 'more' ? ' · 서류 보완' : ''}${c.state === 'closed' ? ' · 안내 마침' : ''}</div><div class="t"><span>${esc(c.place)}</span><span>${esc(c.no.slice(-4))}</span></div><div class="s">${esc(c.worries.map(w => WORRY.find(x => x.k === w).t).join(' · '))} · ${ymd(c.created)}</div></button>`).join('') : `<div class="note">${IC.info}<span>아직 신청한 내역이 없어요.</span></div>`;
+    h += S.cases.length ? S.cases.map((c, i) => `<button class="case" data-i="${i}"><div class="k">${STEPS[stepIndex(c)]}${c.state === 'more' ? '<i class="sep"></i>서류 보완' : ''}${c.state === 'closed' ? '<i class="sep"></i>안내 마침' : ''}</div><div class="t"><span>${esc(c.place)}</span><span>${esc(c.no.slice(-4))}</span></div><div class="s">${esc(c.worries.map(w => WORRY.find(x => x.k === w).t).join(', '))}<i class="sep"></i>${ymd(c.created)}</div></button>`).join('') : `<div class="note">${IC.info}<span>아직 신청한 내역이 없어요.</span></div>`;
     h += `<div class="sec">도움이 되는 곳</div>
       <a class="setrow" href="tel:119" style="text-decoration:none;color:inherit"><span class="ic">${IC.phone}</span><span class="tx"><b>119</b><small>다쳤거나 연기를 마셨다면</small></span></a>
       <button class="setrow" id="c-logout"><span class="ic">${IC.exit}</span><span class="tx"><b>로그아웃</b><small>${esc(S.auth.method)}로 인증됨</small></span></button>`;
@@ -999,7 +1022,7 @@
       } else if (st.step === 1) {
         $('#ap').innerHTML = `<div class="h2">어떻게 상담받을까요?</div><p class="lead">회복 매니저 한 명이 끝까지 맡아요. 안내와 연결은 무료예요.</p>
           ${[['app', IC.chat, '앱으로 진행', '서류 제출과 서명까지 앱에서 해요'], ['call', IC.phone, '전화 상담', '회복 매니저가 먼저 전화드려요'], ['visit', IC.visit, '방문 접수', '창구에서 직접 도와드려요']].map(([k, ic, t, s]) => `<button class="opt ${st.method === k ? 'on' : ''}" data-m="${k}"><span class="ic">${ic}</span><span><b>${t}</b><small>${s}</small></span></button>`).join('')}
-          <div class="note" style="margin-top:8px">${IC.info}<span>회수·복원, 심화 상담, 손해사정 같은 전문 업무는 협력 기관 요금이 있을 수 있어요. 건물이 회복 지원에 가입돼 있으면 추가 비용이 없어요.</span></div>`;
+          <div class="note" style="margin-top:8px">${IC.info}<span>회수와 복원, 심화 상담, 손해사정 같은 전문 업무는 협력 기관 요금이 있을 수 있어요. 건물이 회복 지원에 가입돼 있으면 추가 비용이 없어요.</span></div>`;
         document.querySelectorAll('#ap .opt').forEach(b => b.onclick = () => { st.method = b.dataset.m; document.querySelectorAll('#ap .opt').forEach(x => x.classList.toggle('on', x === b)); nx.disabled = false; });
         nx.disabled = !st.method;
       } else if (st.step === 2) {
@@ -1041,7 +1064,7 @@
     return new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => { const im = new Image(); im.onload = () => { const k = Math.min(1, max / Math.max(im.width, im.height)); const cv = document.createElement('canvas'); cv.width = im.width * k; cv.height = im.height * k; cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); res(cv.toDataURL('image/jpeg', q || .7)); }; im.onerror = rej; im.src = fr.result; }; fr.onerror = rej; fr.readAsDataURL(file); });
   }
   function renderDocList(box, docs, onChange) {
-    box.innerHTML = docs.map((d, i) => `<div class="doc ${d.done ? 'done' : ''}"><span class="th">${d.thumbs && d.thumbs[0] ? `<img src="${d.thumbs[0]}" alt="">` : IC.doc}</span><span class="tx"><b>${esc(d.t)}${d.opt ? ' <span class="muted" style="font-weight:500;font-size:.75rem">선택</span>' : ''}</b><small>${d.done ? (d.thumbs.length + '장 올림') : esc(d.s)}</small></span><span class="act"><label>${d.done ? '추가' : '촬영·첨부'}<input type="file" accept="image/*,application/pdf" capture="environment" data-i="${i}" multiple></label></span></div>`).join('');
+    box.innerHTML = docs.map((d, i) => `<div class="doc ${d.done ? 'done' : ''}"><span class="th">${d.thumbs && d.thumbs[0] ? `<img src="${d.thumbs[0]}" alt="">` : IC.doc}</span><span class="tx"><b>${esc(d.t)}${d.opt ? ' <span class="muted" style="font-weight:500;font-size:.75rem">선택</span>' : ''}</b><small>${d.done ? (d.thumbs.length + '장 올림') : esc(d.s)}</small></span><span class="act"><label>${d.done ? '추가' : '사진 첨부'}<input type="file" accept="image/*,application/pdf" capture="environment" data-i="${i}" multiple></label></span></div>`).join('');
     box.querySelectorAll('input[type=file]').forEach(inp => inp.onchange = async e => {
       const d = docs[+inp.dataset.i]; const files = [...e.target.files];
       for (const f of files) { try { if (f.type.indexOf('image') === 0) d.thumbs.push(await compressImg(f, 260, .6)); else d.thumbs.push(''); } catch (er) { } }
@@ -1081,7 +1104,7 @@
     const ndoc = (c.docs || []).reduce((a, d) => a + (d.thumbs ? d.thumbs.length : 0), 0);
     let h = `<div class="status-hero"><div class="ico" style="color:${T[2]}">${T[1]}</div><h2>${T[0]}</h2></div>
       <div class="stepper"><span class="fillline" style="width:${76 * si / 3}%"></span>${labels.map((l, i) => `<div class="st ${i < si ? 'done' : ''} ${i === si ? 'cur' : ''} ${i === si && c.state === 'more' ? 'warn' : ''} ${i === si && c.state === 'closed' ? 'end' : ''}"><i></i><b>${l}</b><small>${when(keys[i])}</small></div>`).join('')}</div>`;
-    if (c.state === 'more' && c.more) h += `<div class="alertbox">${IC.alert}<span><b>${esc(c.more.doc)}</b> · ${esc(c.more.why)}</span></div>`;
+    if (c.state === 'more' && c.more) h += `<div class="alertbox">${IC.alert}<span><b>${esc(c.more.doc)}</b><br>${esc(c.more.why)}</span></div>`;
     if (c.state === 'closed') h += `<div class="alertbox info">${IC.info}<span>상담에서 안내를 마쳤어요. 다른 지원이 필요하면 언제든 새로 신청해 주세요.</span></div>`;
     if (c.method === 'visit' || c.needVisit) h += `<div class="alertbox info">${IC.visit}<span>${c.visitAt ? '<b>' + esc(c.visitAt) + '</b> 방문 예약됐어요. 신분증과 원본 서류를 가져와 주세요.' : '원본 확인과 서명을 위해 <b>회복지원 창구 방문</b>이 필요해요. 아래에서 날짜를 골라 주세요.'}</span></div>`;
     const todo = todoOf(c);
@@ -1108,8 +1131,9 @@
     c.log.push({ s: c.state, t: Date.now() }); saveCases(); renderCare(); toast('진행 상황이 바뀌었어요');
   }
   function showCareCard() {
-    if (S.em) return;
-    openSheet('care', `<span class="tag safe"><i></i>${hhmm(S.inc.updated)} 진화 완료</span><h4 style="margin-top:.6rem;font-size:1.35rem">화재가 꺼졌어요</h4><p class="muted" style="margin:.2rem 0 1rem;font-size:.92rem;line-height:1.5">두고 온 물건, 몸과 마음, 받을 수 있는 보상까지 회복 지원에서 함께 챙겨 드려요.</p><div class="btnrow"><button class="btn light" id="cc-later">나중에</button><button class="btn dark" id="cc-go">회복 지원 받기</button></div>`);
+    if (S.em || !S.inc) return;
+    const out = S.inc.status === 'out';
+    openSheet('care', `<span class="tag safe"><i></i>${out ? hhmm(S.inc.updated) + ' 진화 완료' : '대피 완료'}</span><h4 style="margin-top:.6rem;font-size:1.35rem">${out ? '화재가 꺼졌어요' : '이제 회복을 챙길 차례예요'}</h4><p class="muted" style="margin:.2rem 0 1rem;font-size:.92rem;line-height:1.5">${out ? '두고 온 물건, 몸과 마음, 받을 수 있는 보상까지 회복 지원에서 함께 챙겨 드려요.' : '두고 온 물건, 몸과 마음, 보상까지 지금 미리 신청해 둘 수 있어요. 화재가 꺼지면 바로 진행돼요.'}</p><div class="btnrow"><button class="btn light" id="cc-later">나중에</button><button class="btn dark" id="cc-go">회복 지원 받기</button></div>`);
     $('#cc-later').onclick = closeSheet; $('#cc-go').onclick = () => { closeSheet(); setTab('care'); };
   }
 
@@ -1124,17 +1148,21 @@
         <div class="setgroup"><div class="lbl">애니메이션</div>${seg('motion', [['system', '시스템'], ['on', '켜기'], ['off', '끄기']])}</div>
         <div class="setgroup"><div class="lbl">글자 크기 <small>${S.set.fs === 'system' ? '시스템 설정을 따름' : ''}</small></div>${seg('fs', [['xs', '더 작게'], ['s', '작게'], ['m', '보통'], ['l', '크게'], ['xl', '더 크게']])}<div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px"><span class="muted" style="font-size:.85rem">시스템 설정 따르기</span><button class="switch ${S.set.fs === 'system' ? 'on' : ''}" id="fsSys"></button></div><div class="fsprev">엘리베이터 대신 계단으로 대피하세요.</div></div>
         <div class="setgroup"><div class="lbl">음성 안내 <button class="switch ${S.set.voice ? 'on' : ''}" id="vcSw"></button></div><div class="muted" style="font-size:.85rem">길 안내 중 갈림길과 안전 구역 진입을 소리로 알려드려요.</div></div>
-        <button class="setrow" id="locInfo"><span class="ic">${IC.pin}</span><span class="tx"><b>위치 권한</b><small>${geoError === 'denied' ? '허용되지 않음 · 브라우저 설정에서 허용해 주세요' : (S.pos ? '사용 중 · 정확도 약 ' + Math.round(S.pos.acc) + 'm' : '아직 확인 전')}</small></span></button>
+        <button class="setrow" id="locInfo"><span class="ic">${IC.pin}</span><span class="tx"><b>위치 권한</b><small>${geoError === 'denied' ? '허용되지 않음<i class="sep"></i>브라우저 설정에서 허용해 주세요' : (S.pos ? '사용 중<i class="sep"></i>정확도 약 ' + Math.round(S.pos.acc) + 'm' : '아직 확인 전')}</small></span></button>
         ${S.cases[0] ? `<button class="setrow" id="myCase"><span class="ic">${IC.doc}</span><span class="tx"><b>내 접수번호</b><small>${esc(S.cases[0].no)}</small></span></button>` : ''}
         <button class="setrow" id="devRow"><span class="ic">${IC.code}</span><span class="tx"><b>개발자 모드</b><small>${S.set.dev ? '켜짐' : '꺼짐'}</small></span><span class="switch ${S.set.dev ? 'on' : ''}"></span></button>
         ${S.set.dev ? `<button class="btn dark full" id="devOpen" style="margin-top:4px">시연 설정</button>` : ''}
-        <div class="ver">${CONFIG.name} 1.2</div>`;
+        <div class="ver">${CONFIG.name} 1.3</div>`;
       document.querySelectorAll('#setBody .segc').forEach(sg => sg.querySelectorAll('button').forEach(b => b.onclick = () => { S.set[sg.dataset.k] = b.dataset.v; saveSet(); applyLook(); draw(); }));
       $('#fsSys').onclick = () => { S.set.fs = S.set.fs === 'system' ? 'm' : 'system'; saveSet(); applyLook(); draw(); };
       $('#vcSw').onclick = () => { S.set.voice = !S.set.voice; saveSet(); renderVoiceBtn(); draw(); };
       $('#locInfo').onclick = () => { startGeo(); toast('위치를 다시 확인할게요'); };
       if ($('#myCase')) $('#myCase').onclick = () => { closeLayer(); setTab('care'); statusLayer(S.cases[0]); };
-      $('#devRow').onclick = () => { S.set.dev = !S.set.dev; saveSet(); draw(); };
+      $('#devRow').onclick = () => {
+        if (!S.set.dev) { S.set.dev = true; saveSet(); draw(); return; }
+        modal(`<h3>개발자 모드를 끌까요?</h3><p>시연하며 쌓인 화재 상황, 인증, 회복 지원 신청 기록이 모두 지워져요. 화면 설정은 그대로예요.</p><div class="btns"><button class="btn light" id="m-no">취소</button><button class="btn dark" id="m-yes">끄고 지우기</button></div>`);
+        $('#m-no').onclick = closeModal; $('#m-yes').onclick = () => { closeModal(); resetDemo(); };
+      };
       if ($('#devOpen')) $('#devOpen').onclick = openDev;
     };
     draw();
@@ -1144,56 +1172,65 @@
   function openDev() {
     openLayer(`<div class="lhead"><button class="back" data-close>${IC.back}</button><div class="t">시연 설정</div></div><div class="lbody" id="devBody"></div>`);
     const draw = () => {
+      // 다시 그려도 세로·가로 스크롤 위치는 그대로
+      const body = $('#devBody'); const keepTop = body.scrollTop; const keepX = [...body.querySelectorAll('.seg,.segc')].map(e => e.scrollLeft);
       const seg = (k, opts) => `<div class="segc" data-k="${k}">${opts.map(([v, t]) => `<button data-v="${v}" class="${String(S.set[k]) === String(v) ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+      S.set.side = S.set.side || '동쪽'; S.set.fireAt = S.set.fireAt || 'here';
       const inc = S.inc; const live = inc && inc.status !== 'out';
-      const tb = live ? inc.b : (S.set.loc === 'sim' ? presetBuilding(S.set.preset) : null);
+      const usePreset = S.set.fireAt === 'pick' || S.set.loc === 'sim';
+      const tb = live ? inc.b : (usePreset ? presetBuilding(S.set.preset) : null);
       const floors = tb ? Plan.floorsOf(tb) : [];
-      $('#devBody').innerHTML = `
-        <div class="setgroup"><div class="lbl">위치</div>${seg('loc', [['device', '현재 GPS'], ['sim', '지정 위치']])}
-          ${S.set.loc === 'sim' ? `<div class="lbl" style="margin-top:14px">건물</div>${seg('preset', PRESETS.map((p, i) => [i, p.short]))}<div class="lbl" style="margin-top:14px">시작 위치</div>${seg('start', [['inside', '건물 안'], ['danger', '위험 구역'], ['safe', '안전 구역']])}<div class="lbl" style="margin-top:14px">이동 속도</div>${seg('speed', [[1, '1배'], [3, '3배'], [6, '6배']])}` : `<div class="muted" style="font-size:.85rem;margin-top:10px">지금 휴대폰의 실제 위치를 써요. 어느 건물에서든 아래 버튼으로 그 건물에 화재를 발령할 수 있어요.</div>`}
+      const curFloor = live ? inc.floor : (floors.indexOf(S.set.ffloor) >= 0 ? S.set.ffloor : (tb ? pickFloor(tb) : null));
+      const lbl = (t, extra) => `<div class="lbl" style="margin-top:16px">${t}${extra || ''}</div>`;
+      body.innerHTML = `
+        <div class="setgroup"><div class="lbl">내 위치</div>${seg('loc', [['device', '현재 GPS'], ['sim', '지정 위치']])}</div>
+        <div class="setgroup"><div class="lbl">화재 <small>${live ? '진행 중<i class="sep"></i>' + esc(inc.b.short || inc.b.name) + ' ' + esc(fireWhere(inc)) : (inc ? '진화 완료' : '')}</small></div>
+          ${seg('fireAt', [['here', '지금 있는 건물에 발령'], ['pick', '지정된 건물에 발령']])}
+          ${usePreset ? lbl('건물') + seg('preset', PRESETS.map((q, i) => [i, q.short])) : ''}
+          ${S.set.loc === 'sim' ? lbl('시작 위치') + seg('start', [['inside', '건물 안'], ['danger', '위험 구역'], ['safe', '안전 구역']]) + lbl('이동 속도') + seg('speed', [[1, '1배'], [3, '3배'], [6, '6배']]) : ''}
+          ${tb ? lbl('발화 층') + `<div class="seg">${floors.map(f => `<button data-ff="${f}" class="${curFloor === f ? 'on' : ''}">${Plan.floorShort(f)}</button>`).join('')}</div>` + seg('side', [['서쪽', '서쪽'], ['동쪽', '동쪽']]) : `<div class="muted" style="font-size:.85rem;margin-top:12px">발화 층은 시연을 시작하면 고를 수 있어요.</div>`}
+          <div class="muted" style="font-size:.82rem;margin-top:12px">지도에서 건물을 길게 눌러도 그 건물에 바로 발령할 수 있어요.</div>
         </div>
-        <div class="setgroup"><div class="lbl">화재 <small>${live ? esc(incText(inc)) + ' · ' + esc(fireWhere(inc)) : (inc ? '진화 완료' : '없음')}</small></div>
-          <div class="devgrid">
-            <button class="btn danger" id="dvFire">${S.set.loc === 'sim' ? esc(PRESETS[S.set.preset].short) + '에 발령' : '지금 있는 건물에 발령'}</button>
-            <button class="btn light" id="dvPush">재난문자 받기</button>
-            <button class="btn light" id="dvUpd" ${live ? '' : 'disabled'}>안내 갱신</button>
-            <button class="btn light" id="dvOut" ${live ? '' : 'disabled'}>진화 완료</button>
-            <button class="btn line" id="dvClear" ${inc ? '' : 'disabled'}>화재 해제</button>
-            <button class="btn line" id="dvReplay">처음부터 다시</button>
-          </div>
-          ${tb ? `<div class="lbl" style="margin-top:14px">발화 층</div><div class="seg">${floors.map(f => `<button data-ff="${f}" class="${inc && inc.floor === f ? 'on' : ''}">${Plan.floorShort(f)}</button>`).join('')}</div>${seg('side', [['서쪽', '서쪽'], ['동쪽', '동쪽']])}` : ''}
-          <div class="muted" style="font-size:.82rem;margin-top:10px">지도에서 건물을 길게 눌러도 그 건물에 발령할 수 있어요.</div>
+        <div class="setgroup"><div class="lbl">회복 지원 진행 <small>신청한 뒤 담당자 처리를 흉내 내요</small></div><div class="devgrid"><button class="btn light" data-ac="next">다음 단계</button><button class="btn light" data-ac="more">서류 보완 요청</button><button class="btn light" data-ac="visit">방문 필요</button><button class="btn light" data-ac="closed">상담으로 마침</button></div></div>
+        <button class="btn danger full dv-main" id="dvStart">${live ? '화재 다시 발령' : '화재 발령'}</button>
+        <div class="devgrid" style="margin-top:8px">
+          <button class="btn light" id="dvPush" ${live ? '' : 'disabled'}>재난문자 받기</button>
+          <button class="btn light" id="dvUpd" ${live ? '' : 'disabled'}>안내 갱신</button>
+          <button class="btn light" id="dvOut" ${live ? '' : 'disabled'}>진화 완료</button>
+          <button class="btn light" id="dvReplay" ${inc ? '' : 'disabled'}>처음부터 다시</button>
         </div>
-        <div class="setgroup"><div class="lbl">피난안내도 사진</div><div class="muted" style="font-size:.85rem;margin-bottom:10px">찍은 안내도로 바꾸면 그 건물·그 층은 사진이 먼저 보여요.</div>
-          ${tb ? `<div class="seg" id="phFl">${floors.map(f => `<button data-pf="${f}" class="${(S._pf || floors[0]) === f ? 'on' : ''}">${Plan.floorShort(f)}${LS.get(photoKey(tb.id, f), null) ? ' ●' : ''}</button>`).join('')}</div><div class="devgrid"><label class="btn dark">사진으로 바꾸기<input type="file" accept="image/*" id="phIn" hidden></label><button class="btn line" id="phDel">원래대로</button></div>` : '<div class="muted" style="font-size:.85rem">화재를 먼저 발령해 주세요.</div>'}
-        </div>
-        <div class="setgroup"><div class="lbl">회복 지원 진행</div><div class="devgrid"><button class="btn light" data-ac="next">다음 단계</button><button class="btn light" data-ac="more">서류 보완 요청</button><button class="btn light" data-ac="visit">방문 필요</button><button class="btn light" data-ac="closed">상담으로 마침</button></div></div>
-        <button class="btn line full" id="dvReset">저장된 데이터 모두 지우기</button>`;
-      S.set.side = S.set.side || '동쪽';
-      document.querySelectorAll('#devBody .segc').forEach(sg => sg.querySelectorAll('button').forEach(b => b.onclick = () => {
-        const k = sg.dataset.k; let v = b.dataset.v; if (k === 'preset' || k === 'speed') v = +v; S.set[k] = v; saveSet();
-        if (k === 'side' && S.inc) { S.inc.side = v; S.inc.updated = Date.now(); saveInc(); drawIncident(); }
-        if (k === 'loc' || k === 'preset' || k === 'start') { endNav(true); startGeo(); if (S.pos) map.jumpTo({ center: S.pos.c }); }
+        <button class="btn dark full" id="dvClear" style="margin-top:8px" ${inc ? '' : 'disabled'}>상황 종료</button>
+        <div class="muted" style="font-size:.8rem;margin:12px 4px 0;line-height:1.5">화재 발령을 누르면 재난문자를 받는 것부터 시작해요. 상황 종료는 지금 시연만 끝내고 신청 기록은 남겨요. 기록까지 지우려면 설정에서 개발자 모드를 끄세요.</div>`;
+      body.scrollTop = keepTop; body.querySelectorAll('.seg,.segc').forEach((e, i) => { if (keepX[i]) e.scrollLeft = keepX[i]; });
+      body.querySelectorAll('.segc').forEach(sg => sg.querySelectorAll('button').forEach(bt => bt.onclick = () => {
+        const k = sg.dataset.k; let v = bt.dataset.v; if (k === 'preset' || k === 'speed') v = +v; S.set[k] = v; saveSet();
+        if (k === 'side' && live) { S.inc.side = v; S.inc.updated = Date.now(); saveInc(); drawIncident(); }
+        if (k === 'loc' || k === 'start' || (k === 'preset' && S.set.loc === 'sim')) { endNav(true); startGeo(); if (S.pos) map.jumpTo({ center: S.pos.c }); }
         draw();
       }));
-      document.querySelectorAll('#devBody [data-ff]').forEach(b => b.onclick = () => { if (!S.inc || S.inc.status === 'out') { newIncident(tb, b.dataset.ff, S.set.side); } else { S.inc.floor = b.dataset.ff; S.inc.updated = Date.now(); S.inc.rev++; saveInc(); drawIncident(); } draw(); });
-      $('#dvFire').onclick = async () => {
-        if (S.set.loc === 'sim') { newIncident(presetBuilding(S.set.preset), null, S.set.side); toast(PRESETS[S.set.preset].short + '에 화재를 발령했어요'); draw(); return; }
-        if (!S.pos) { toast('위치를 먼저 찾을게요'); startGeo(); return; }
-        const b = await buildingAt(S.pos.c); newIncident(b, null, S.set.side); toast(b.name + '에 화재를 발령했어요'); draw();
+      body.querySelectorAll('[data-ff]').forEach(bt => bt.onclick = () => { if (live) { S.inc.floor = bt.dataset.ff; S.inc.updated = Date.now(); S.inc.rev++; saveInc(); drawIncident(); } else { S.set.ffloor = bt.dataset.ff; saveSet(); } draw(); });
+      $('#dvStart').onclick = async () => {
+        let b;
+        if (usePreset) b = presetBuilding(S.set.preset);
+        else { if (!S.pos) { toast('위치를 먼저 찾을게요'); startGeo(); return; } b = await buildingAt(S.pos.c); }
+        const fl = Plan.floorsOf(b).indexOf(S.set.ffloor) >= 0 ? S.set.ffloor : null;
+        endNav(true); exitEm(); closeSheet();
+        newIncident(b, fl, S.set.side); closeAllLayers(); setTab('map'); pushCBS();
       };
-      $('#dvPush').onclick = () => { if (!S.inc || S.inc.status === 'out') { toast('화재를 먼저 발령해 주세요'); return; } closeAllLayers(); pushCBS(); };
-      $('#dvUpd').onclick = () => { S.inc.rev++; S.inc.updated = Date.now(); const fl = Plan.floorsOf(S.inc.b); const i = fl.indexOf(S.inc.floor); if (i > 0 && S.inc.rev % 2 === 0) S.inc.floor = fl[i - 1]; saveInc(); drawIncident(); closeAllLayers(); toast(hhmm(S.inc.updated) + ' 안내가 바뀌었어요 · 발화 ' + fireWhere(S.inc)); say('안내가 바뀌었어요.'); if (S.em) renderEm(); };
+      $('#dvPush').onclick = () => { closeAllLayers(); pushCBS(); };
+      $('#dvUpd').onclick = () => { S.inc.rev++; S.inc.updated = Date.now(); const fl = Plan.floorsOf(S.inc.b); const i = fl.indexOf(S.inc.floor); if (i > 0 && S.inc.rev % 2 === 0) S.inc.floor = fl[i - 1]; saveInc(); drawIncident(); closeAllLayers(); toast(hhmm(S.inc.updated) + ' 안내가 바뀌었어요. 발화 위치 ' + fireWhere(S.inc)); say('안내가 바뀌었어요.'); if (S.em) renderEm(); };
       $('#dvOut').onclick = () => { S.inc.status = 'out'; S.inc.updated = Date.now(); saveInc(); endNav(true); exitEm(); drawIncident(); closeAllLayers(); setTab('map'); showCareCard(); };
-      $('#dvClear').onclick = () => { S.inc = null; saveInc(); endNav(true); exitEm(); drawIncident(); draw(); };
       $('#dvReplay').onclick = () => { closeAllLayers(); boot(true); };
-      document.querySelectorAll('#devBody [data-pf]').forEach(b => b.onclick = () => { S._pf = b.dataset.pf; draw(); });
-      if ($('#phIn')) $('#phIn').onchange = async e => { const f = e.target.files[0]; if (!f) return; const url = await compressImg(f, 1600, .72); const fl = S._pf || floors[0]; if (LS.set(photoKey(tb.id, fl), url)) toast(Plan.floorText(fl) + ' 안내도를 바꿨어요'); else toast('사진이 너무 커요'); draw(); };
-      if ($('#phDel')) $('#phDel').onclick = () => { LS.del(photoKey(tb.id, S._pf || floors[0])); toast('원래 안내도로 돌렸어요'); draw(); };
-      document.querySelectorAll('#devBody [data-ac]').forEach(b => b.onclick = () => advanceCase(b.dataset.ac));
-      $('#dvReset').onclick = () => { try { Object.keys(localStorage).filter(k => k.indexOf('sw.') === 0).forEach(k => localStorage.removeItem(k)); } catch (e) { } location.href = location.pathname; };
+      $('#dvClear').onclick = () => { S.inc = null; saveInc(); endNav(true); exitEm(); closeSheet(); drawIncident(); toast('시연 상황을 끝냈어요'); draw(); };
+      body.querySelectorAll('[data-ac]').forEach(bt => bt.onclick = () => advanceCase(bt.dataset.ac));
     };
     draw();
+  }
+  // 개발자 모드를 끄면 시연 기록(화재·인증·신청·사진)을 지우고, 화면 설정만 남긴다
+  function resetDemo() {
+    const keep = { theme: S.set.theme, motion: S.set.motion, fs: S.set.fs, voice: S.set.voice, dev: false };
+    try { Object.keys(localStorage).filter(k => k.indexOf('sw.') === 0 && k !== 'sw.phones').forEach(k => localStorage.removeItem(k)); } catch (e) { }
+    LS.set('settings', keep); location.href = location.pathname;
   }
   function closeAllLayers() { layerStack.length = 0; const el = $('#layer'); el.hidden = true; el.innerHTML = ''; }
   function inRing(pt, ring) { let ins = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const a = ring[i], b = ring[j]; if (((a[1] > pt[1]) !== (b[1] > pt[1])) && (pt[0] < (b[0] - a[0]) * (pt[1] - a[1]) / (b[1] - a[1]) + a[0])) ins = !ins; } return ins; }

@@ -27,7 +27,7 @@
 
   // ---------- 층 이름 ----------
   const THEMES = {
-    commercial: { B2: ['식품관', '델리', '베이커리', '와인숍', '생활잡화'], B1: ['푸드코트', '카페', '편의점', '디저트', '분식'], 1: ['화장품', '명품잡화', '시계·주얼리', '안내데스크', '향수'], 2: ['여성의류', '슈즈', '란제리', '여성잡화', '팝업존'], 3: ['남성의류', '캐주얼', '셔츠·정장', '아웃도어'], 4: ['스포츠', '골프', '운동화', '캠핑'], 5: ['리빙', '키친', '침구', '가전'], 6: ['식당가', '한식', '일식', '양식', '중식'], 7: ['영화관', '매표소', '상영관 1', '상영관 2', '상영관 3'], 8: ['문화센터', '강의실 A', '강의실 B', '키즈룸'], X: ['사무실', '창고', '휴게실', '회의실'] },
+    commercial: { B2: ['식품관', '델리', '베이커리', '와인숍', '생활잡화'], B1: ['푸드코트', '카페', '편의점', '디저트', '분식'], 1: ['화장품', '명품잡화', '주얼리', '안내데스크', '향수'], 2: ['여성의류', '슈즈', '란제리', '여성잡화', '팝업존'], 3: ['남성의류', '캐주얼', '정장', '아웃도어'], 4: ['스포츠', '골프', '운동화', '캠핑'], 5: ['리빙', '키친', '침구', '가전'], 6: ['식당가', '한식', '일식', '양식', '중식'], 7: ['영화관', '매표소', '상영관 1', '상영관 2', '상영관 3'], 8: ['문화센터', '강의실 A', '강의실 B', '키즈룸'], X: ['사무실', '창고', '휴게실', '회의실'] },
     office: { X: ['사무실', '회의실', '탕비실', '창고', '대표실', '휴게실'] },
     university: { X: ['강의실', '강의실', '실습실', '세미나실', '학과사무실', '교수연구실', '강의실'] }
   };
@@ -169,7 +169,7 @@
     const sx = st.x + st.w / 2;
     const dirWord = fn < 0 ? '올라가' : '내려가';
     let text = st.dir + ' ' + st.label + '으로 1층까지 ' + dirWord + '세요.';
-    if (hz.blocked.length) text += ' ' + hz.blocked.map(id => id + '계단').join('·') + '은 연기가 들어올 수 있어 쓰지 마세요.';
+    if (hz.blocked.length) text += ' ' + hz.blocked.map(id => id + '계단').join(', ') + '은 연기가 들어올 수 있어 쓰지 마세요.';
     return { pts: [[start.x, start.y], [start.x, cy], [sx, cy], [sx, st.y + st.h - 6]], hz, text, stair: st };
   }
 
@@ -215,13 +215,13 @@
     // 문 틈
     L.rooms.forEach(rm => { g += `<rect x="${rm.door.x - 10}" y="${rm.door.y - 3}" width="20" height="6" fill="#fff"/>`; });
     // 외벽
-    g += `<polygon points="${polyStr}" fill="none" stroke="#1E1E1E" stroke-width="7" stroke-linejoin="round"/>`;
+    g += `<polygon points="${polyStr}" fill="none" stroke="#171717" stroke-width="7" stroke-linejoin="round"/>`;
     // 계단
     L.stairs.forEach(st => {
       const bl = R.hz.blocked.includes(st.id);
-      g += `<rect x="${st.x}" y="${st.y}" width="${st.w}" height="${st.h}" fill="#fff" stroke="#1E1E1E" stroke-width="2.5"/>`;
-      for (let i = 1; i < 6; i++) g += `<line x1="${st.x + st.w * i / 6}" y1="${st.y + 8}" x2="${st.x + st.w * i / 6}" y2="${st.y + st.h - 8}" stroke="#1E1E1E" stroke-width="1.5"/>`;
-      g += `<rect x="${st.x + st.w / 2 - 15}" y="${st.y + st.h / 2 - 13}" width="30" height="26" rx="5" fill="${bl ? '#1E1E1E' : '#fff'}" stroke="#1E1E1E" stroke-width="2"/><text x="${st.x + st.w / 2}" y="${st.y + st.h / 2 + 6}" text-anchor="middle" font-size="17" font-weight="800" fill="${bl ? '#fff' : '#1E1E1E'}">${st.id}</text>`;
+      g += `<rect x="${st.x}" y="${st.y}" width="${st.w}" height="${st.h}" fill="#fff" stroke="#171717" stroke-width="2.5"/>`;
+      for (let i = 1; i < 6; i++) g += `<line x1="${st.x + st.w * i / 6}" y1="${st.y + 8}" x2="${st.x + st.w * i / 6}" y2="${st.y + st.h - 8}" stroke="#171717" stroke-width="1.5"/>`;
+      g += `<rect x="${st.x + st.w / 2 - 15}" y="${st.y + st.h / 2 - 13}" width="30" height="26" rx="5" fill="${bl ? '#171717' : '#fff'}" stroke="#171717" stroke-width="2"/><text x="${st.x + st.w / 2}" y="${st.y + st.h / 2 + 6}" text-anchor="middle" font-size="17" font-weight="800" fill="${bl ? '#fff' : '#171717'}">${st.id}</text>`;
       if (bl) g += `<path d="M${st.x + 4} ${st.y + 4}L${st.x + st.w - 4} ${st.y + st.h - 4}M${st.x + st.w - 4} ${st.y + 4}L${st.x + 4} ${st.y + st.h - 4}" stroke="#D7261E" stroke-width="4" opacity=".85"/>`;
       if (!bl) g += ICON.exit(st.x + st.w / 2, st.y - 20);
     });
@@ -231,7 +231,7 @@
     L.rooms.forEach(rm => {
       const fs = Math.max(11, Math.min(18, rm.w / 7));
       const sel = opts.roomId === rm.id;
-      g += `<text x="${rm.x + rm.w / 2}" y="${rm.y + rm.h / 2 + (rm.top ? -6 : 10)}" text-anchor="middle" font-size="${fs}" font-weight="${sel ? 800 : 600}" fill="#1E1E1E">${esc(rm.name)}</text>`;
+      g += `<text x="${rm.x + rm.w / 2}" y="${rm.y + rm.h / 2 + (rm.top ? -6 : 10)}" text-anchor="middle" font-size="${fs}" font-weight="${sel ? 800 : 600}" fill="#171717">${esc(rm.name)}</text>`;
     });
     // 출구(1층)
     L.exits.forEach(ex => { g += `<rect x="${ex.x - 22}" y="${ex.y - 5}" width="44" height="10" fill="#fff"/>`; g += ICON.exit(ex.x, ex.y + 24); });
@@ -246,14 +246,14 @@
     if (opts.roomId) g += ICON.here(R.pts[0][0], R.pts[0][1] + (L.rooms.find(r => r.id === opts.roomId).top ? -24 : 24));
     // 헤더·범례
     const head = `<rect width="1000" height="104" fill="#D7261E"/><text x="500" y="56" text-anchor="middle" font-size="40" font-weight="800" fill="#fff" letter-spacing="2">피난안내도</text><text x="500" y="86" text-anchor="middle" font-size="15" font-weight="600" fill="#fff" letter-spacing="5">EMERGENCY EVACUATION GUIDE</text>`;
-    const legend = `<g transform="translate(40 668)" font-size="15" fill="#1E1E1E" font-weight="600">
+    const legend = `<g transform="translate(40 668)" font-size="15" fill="#171717" font-weight="600">
       <path d="M0 0H34" stroke="#D7261E" stroke-width="6"/><path d="M28 -8L42 0L28 8z" fill="#D7261E"/><text x="52" y="5">대피경로</text>
       ${ICON.exit(150, 0)}<text x="172" y="5">비상구</text>
       ${ICON.ext(252, 0)}<text x="270" y="5">소화기</text>
       ${ICON.here(352, 0)}<text x="372" y="5">현위치</text>
       ${ICON.fire(452, 0)}<text x="480" y="5">발화</text></g>`;
-    const foot = `<text x="40" y="736" font-size="18" font-weight="700" fill="#1E1E1E">${esc(b.name)}</text><text x="960" y="736" text-anchor="end" font-size="64" font-weight="800" fill="#D7261E">${floorShort(f)}</text>`;
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 760" font-family="Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif"><rect width="1000" height="760" fill="#fff"/>${head}${g}${legend}${foot}</svg>`;
+    const foot = `<text x="40" y="736" font-size="18" font-weight="700" fill="#171717">${esc(b.name)}</text><text x="960" y="736" text-anchor="end" font-size="64" font-weight="800" fill="#D7261E">${floorShort(f)}</text>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 760" font-family="'Pretendard Variable', Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif"><rect width="1000" height="760" fill="#fff"/>${head}${g}${legend}${foot}</svg>`;
     return { svg, text: R.text, rooms: L.rooms.map(rm => ({ id: rm.id, name: rm.name })), blocked: R.hz.blocked, stair: R.stair };
   }
 

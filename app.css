@@ -70,14 +70,19 @@ svg{ width:1.25rem; height:1.25rem; fill:none; stroke:currentColor; stroke-width
 #top > *{ pointer-events:auto; }
 .top-row{ display:flex; gap:10px; align-items:center; justify-content:space-between; }
 .logo-pill{ flex:0 1 auto; display:flex; align-items:center; gap:.65rem; height:3.4rem; padding:0 1.25rem 0 .45rem; border-radius:999px; text-align:left; min-width:0; }
-.logo{ width:2.5rem; height:2.5rem; border-radius:50%; display:grid; place-items:center; background:var(--ink); color:var(--bg); flex:none; }
+.logo{ width:2.5rem; height:2.5rem; border-radius:50%; display:grid; place-items:center; background:#171717; color:var(--danger); flex:none; }
+.logo .lg-dot{ fill:#fff; }
+:root[data-theme="dark"] .logo{ background:#F4F4F6; }
+:root[data-theme="dark"] .logo .lg-dot{ fill:#171717; }
 .logo svg{ width:1.35rem; height:1.35rem; stroke-width:2.2; }
 .pill-text{ display:flex; flex-direction:column; min-width:0; line-height:1.2; }
 .pill-text b{ font-size:.95rem; font-weight:800; letter-spacing:-0.035em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .pill-text small{ font-size:.75rem; color:var(--sub); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .logo-pill.alert .logo{ background:var(--danger); color:#fff; }
+.logo-pill.alert .logo .lg-dot{ fill:#fff; }
 .logo-pill.alert small{ color:var(--danger); font-weight:700; }
-.chips{ display:flex; gap:8px; overflow-x:auto; padding:10px 2px 6px; scrollbar-width:none; margin:0 -14px; padding-left:14px; padding-right:14px; }
+.chips{ display:flex; gap:8px; overflow-x:auto; padding:10px 14px 22px; scrollbar-width:none; margin:0 -14px -16px; pointer-events:none; }
+.chips > *{ pointer-events:auto; }
 .chips::-webkit-scrollbar{ display:none; }
 .chip{ flex:none; display:inline-flex; align-items:center; gap:.45rem; height:2.4rem; padding:0 1rem; border-radius:999px; background:var(--glass); -webkit-backdrop-filter:blur(18px); backdrop-filter:blur(18px); border:1px solid var(--glass-line); box-shadow:0 4px 14px rgba(0,0,0,.07); font-size:.88rem; font-weight:700; transition:background var(--d2), color var(--d2), transform var(--d2) var(--ease); }
 .chip.on{ background:var(--ink); color:var(--bg); border-color:var(--ink); }
@@ -152,7 +157,7 @@ svg{ width:1.25rem; height:1.25rem; fill:none; stroke:currentColor; stroke-width
 .pc-x svg{ width:1.1rem; height:1.1rem; }
 .pc-meta{ display:flex; flex-wrap:wrap; align-items:center; gap:.25rem .5rem; font-size:.95rem; color:var(--ink2); margin:.7rem 0 .2rem; }
 .pc-meta b{ color:var(--ink); font-weight:800; }
-.pc-meta .dotsep::before{ content:"·"; color:var(--sub); }
+.pc-meta .dotsep{ display:inline-block; width:1px; height:.8em; background:var(--line); margin:0 .15em; }
 .pc-phone{ display:flex; align-items:center; gap:.45rem; font-size:.95rem; color:var(--ink2); margin:.35rem 0 0; }
 .pc-phone svg{ width:1rem; height:1rem; color:var(--sub); }
 .pc-btns{ display:flex; gap:8px; margin-top:1.1rem; overflow-x:auto; scrollbar-width:none; }
@@ -164,7 +169,7 @@ svg{ width:1.25rem; height:1.25rem; fill:none; stroke:currentColor; stroke-width
 /* 지도 선택 핀: 동그라미가 한 번에 핀으로 변형 (위로 오르기·커지기·모양 바뀜이 동시에) */
 .selpin{ width:44px; height:44px; pointer-events:none; --s0:.78; }
 .selpin .sp-shadow{ position:absolute; left:50%; top:50%; width:16px; height:6px; margin:-3px 0 0 -8px; border-radius:50%; background:rgba(0,0,0,.28); filter:blur(1.5px); animation:spShadow var(--d) var(--ease); }
-.selpin .sp-body{ position:absolute; inset:0; background:var(--c); border:3px solid #fff; box-shadow:0 6px 16px rgba(0,0,0,.22); display:grid; place-items:center; border-radius:50% 50% 50% 0; transform:translateY(-34px) rotate(-45deg) scale(1.12); animation:spIn .5s var(--ease-b) both; }
+.selpin .sp-body{ position:absolute; inset:0; background:var(--c); border:3px solid var(--ring, #fff); box-shadow:0 6px 16px rgba(0,0,0,.22); display:grid; place-items:center; border-radius:50% 50% 50% 0; transform:translateY(-34px) rotate(-45deg) scale(1.12); animation:spIn .5s var(--ease-b) both; }
 .selpin .sp-body svg{ width:22px; height:22px; transform:rotate(45deg); fill:#fff; stroke:none; }
 @keyframes spIn{ from{ border-radius:50%; transform:translateY(0) rotate(-45deg) scale(var(--s0)); box-shadow:0 1px 4px rgba(0,0,0,.18); } }
 @keyframes spShadow{ from{ transform:scale(.3); opacity:0 } }
@@ -477,3 +482,44 @@ body.care #top *, body.care #fabs, body.care #fabs *{ pointer-events:none !impor
 /* 스크롤바는 어디서도 보이지 않게 */
 *{ scrollbar-width:none; }
 *::-webkit-scrollbar{ display:none; width:0; height:0; }
+
+/* ============ 1.3 ============ */
+/* 가운데 점 대신 얇은 세로 구분선 */
+.sep{ display:inline-block; width:1px; height:.78em; background:currentColor; opacity:.3; margin:0 .5em; vertical-align:-.04em; }
+/* 다크 모드: 지도 위 버튼은 밝게 떠 보이도록(대비 우선) */
+:root[data-theme="dark"] .chip,
+:root[data-theme="dark"] #fabs .glass,
+:root[data-theme="dark"] #btnSettings,
+:root[data-theme="dark"] #statusPill:not(.quiet){ background:#F1F2F6; color:#141A33; border-color:rgba(255,255,255,.9); box-shadow:0 6px 18px rgba(0,0,0,.5), 0 1px 3px rgba(0,0,0,.35); -webkit-backdrop-filter:none; backdrop-filter:none; }
+:root[data-theme="dark"] .chip.on{ background:var(--safe); color:#fff; border-color:var(--safe); }
+:root[data-theme="dark"] #statusPill:not(.quiet) .pill-text small{ color:#6B7088; }
+:root[data-theme="dark"] #statusPill.alert:not(.quiet) .pill-text small{ color:var(--danger); }
+:root[data-theme="dark"] #btnCompass .hub{ fill:#F1F2F6; }
+:root[data-theme="dark"] #btnLocate.follow{ color:var(--safe); }
+:root[data-theme="dark"] #btnLocate.heading{ background:var(--safe); color:#fff; }
+:root[data-theme="dark"] .logo-pill.quiet .logo{ box-shadow:0 6px 18px rgba(0,0,0,.5); }
+/* 지도 위 표식 순서: 내 위치가 항상 맨 위 */
+.maplibregl-marker.me-mk{ z-index:6; }
+.boundary-tag{ transition:opacity .3s, transform .3s var(--ease); }
+.boundary-tag.bye{ opacity:0; transform:scale(.8); }
+/* 시연 설정 */
+.dv-main{ margin-top:6px; height:3.4rem; font-size:1.02rem; }
+.btn[disabled]{ opacity:.4; pointer-events:none; }
+/* 피난안내도 전체 화면 */
+.planfull{ position:absolute; inset:0; z-index:8; background:var(--bg); display:flex; flex-direction:column; animation:pfIn var(--d) var(--ease); }
+.planfull.leaving{ animation:pfOut var(--d2) var(--ease) forwards; }
+@keyframes pfIn{ from{ opacity:0; transform:scale(.96); } }
+@keyframes pfOut{ to{ opacity:0; transform:scale(.97); } }
+.planfull .lhead .t{ flex:1; font-weight:800; font-size:1.05rem; text-align:center; margin-right:2.75rem; }
+.zoombox.full{ flex:1; aspect-ratio:auto; border-radius:0; margin:4px 0 0; }
+.zoombox.full .zin{ inset:auto; }
+.zoombox.full .zoomhint{ top:14px; }
+.pf-hint{ text-align:center; font-size:.78rem; color:var(--sub); padding:10px 0 calc(var(--safe-bot) + 12px); }
+#planFull svg{ width:1.1rem; height:1.1rem; margin-right:.4rem; }
+.navbar > div:first-child{ min-width:0; }
+.navbar .muted{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+/* 대피 지도는 주황(대비), 회복 지원은 파랑(차분): 탭과 로고까지 모드 색을 따라감 */
+.tab[data-tab="map"].on{ color:var(--danger); }
+.tab[data-tab="care"].on{ color:var(--safe); }
+body.care .logo{ color:var(--safe); }
+.logo{ transition:color var(--d) var(--ease), background var(--d) var(--ease); }
