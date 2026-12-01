@@ -1318,7 +1318,7 @@
     h += `<div class="summary"><div class="d">${ymd(c.created)}</div>
       <div class="kv"><span>접수번호</span><b>${esc(c.no)}</b></div><div class="kv"><span>사고</span><b>${esc(c.place)} 화재</b></div><div class="kv"><span>지원 항목</span><b>${esc(c.worries.map(w => WORRY.find(x => x.k === w).t).join(', '))}</b></div><div class="kv"><span>담당</span><b>${esc(c.manager)}</b></div><div class="kv"><span>상담 방법</span><b>${{ app: '앱으로 진행', call: '전화 상담', visit: '방문 접수' }[c.method]}</b></div><div class="kv"><span>증빙 서류</span><b>${ndoc}장</b></div>
       ${thumbs.length ? `<div class="thumbs">${thumbs.map(t => `<img src="${t}" alt="">`).join('')}</div>` : ''}
-      <div class="btnrow" style="margin-top:12px">${c.state === 'done' || c.state === 'closed' ? `<button class="btn light" id="stNew">추가 신청</button><a class="btn line" href="tel:1588-0000" id="stAsk">매니저 문의</a>` : `<button class="btn dark" id="stTodo">${todo ? esc(todo.length > 12 ? '할 일 하기' : todo) : '서류 추가'}</button><button class="btn light" id="stAsk2">${IC.phone}문의</button>`}</div></div>`;
+      <div class="btnrow" style="margin-top:12px">${c.state === 'done' || c.state === 'closed' ? `<button class="btn light" id="stNew">추가 신청</button><a class="btn line" href="tel:1588-0000" id="stAsk">매니저 문의</a>` : `<button class="btn dark" id="stTodo">${todo ? esc(todo.length > 12 ? '이어서 진행하기' : todo) : '서류 추가'}</button><button class="btn light" id="stAsk2">${IC.phone}문의</button>`}</div></div>`;
     if ((c.method === 'visit' || c.needVisit) && !c.visitAt && c.state !== 'done' && c.state !== 'closed') {
       const days = [1, 2, 3].map(k => { const d = new Date(Date.now() + k * 864e5); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + ['일', '월', '화', '수', '목', '금', '토'][d.getDay()]; });
       h += `<div class="sec" id="visitSec">방문 날짜</div><div class="seg">${days.map(d => ['10:00', '14:00'].map(t => `<button data-v="${d} ${t}">${d} ${t}</button>`).join('')).join('')}</div>`;
@@ -1359,7 +1359,7 @@
         ${S.cases[0] ? `<button class="setrow" id="myCase"><span class="ic">${IC.doc}</span><span class="tx"><b>내 접수번호</b><small>${esc(S.cases[0].no)}</small></span></button>` : ''}
         <button class="setrow" id="devRow"><span class="ic">${IC.code}</span><span class="tx"><b>개발자 모드</b><small>${S.set.dev ? '켜짐' : '꺼짐'}</small></span><span class="switch ${S.set.dev ? 'on' : ''}"></span></button>
         ${S.set.dev ? `<button class="btn dark full" id="devOpen" style="margin-top:4px">시연 설정</button>` : ''}
-        <div class="ver">${CONFIG.name} 1.9.9</div>`;
+        <div class="ver">${CONFIG.name} 1.9.10</div>`;
       document.querySelectorAll('#setBody .segc').forEach(sg => sg.querySelectorAll('button').forEach(b => b.onclick = () => segSlide(sg, b, () => { S.set[sg.dataset.k] = b.dataset.v; saveSet(); applyLook(); draw(); })));
       const flip = (el, fn) => { el.classList.toggle('on'); setTimeout(fn, motionOn() ? 240 : 0); };
       $('#fsSys').onclick = e => flip(e.currentTarget, () => { S.set.fs = S.set.fs === 'system' ? 'm' : 'system'; saveSet(); applyLook(); draw(); });
