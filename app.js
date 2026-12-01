@@ -110,7 +110,7 @@
   function isDark() { return S.set.theme === 'dark' || (S.set.theme === 'system' && mqDark.matches); }
   function applyLook() {
     const root = document.documentElement, next = isDark() ? 'dark' : 'light';
-    // 라이트와 다크가 바뀔 때는 화면 전체를 부드럽게 페이드한다(지도 색이 다 바뀔 때까지 기다림)
+    // 라이트와 다크가 바뀔 때는 화면 전체를 짧게 페이드한다
     if (root.dataset.theme && root.dataset.theme !== next && motionOn() && !themeFading) { fadeTheme(next); return; }
     root.dataset.theme = next;
     root.dataset.motion = (S.set.motion === 'off' || (S.set.motion === 'system' && mqMotion.matches)) ? 'off' : 'on';
@@ -123,11 +123,11 @@
   function mapThemeReady() { return new Promise(res => { if (!map || styleTheme === document.documentElement.dataset.theme) return res(); setMapTheme(res); setTimeout(res, 1500); }); }
   function fadeTheme(next) {
     const root = document.documentElement; themeFading = true;
-    const swap = () => { root.dataset.theme = next; const p = mapThemeReady(); applyLook(); return p; };
+    const swap = () => { root.dataset.theme = next; mapThemeReady(); applyLook(); return Promise.resolve(); }; // 지도를 기다리지 않고 바로 바꾼다
     const done = () => { themeFading = false; if ((isDark() ? 'dark' : 'light') !== root.dataset.theme) applyLook(); };
     if (document.startViewTransition) { try { const vt = document.startViewTransition(swap); vt.finished.then(done, done); return; } catch (e) { } }
     const cv = document.createElement('div'); cv.className = 'theme-fade'; cv.style.background = getComputedStyle(document.body).backgroundColor; document.body.appendChild(cv);
-    requestAnimationFrame(() => { cv.classList.add('on'); setTimeout(() => swap().then(() => { cv.style.background = getComputedStyle(document.body).backgroundColor; cv.classList.remove('on'); setTimeout(() => { cv.remove(); done(); }, 320); }), 220); });
+    requestAnimationFrame(() => { cv.classList.add('on'); setTimeout(() => swap().then(() => { cv.style.background = getComputedStyle(document.body).backgroundColor; cv.classList.remove('on'); setTimeout(() => { cv.remove(); done(); }, 160); }), 120); });
   }
   function motionOn() { return document.documentElement.dataset.motion !== 'off'; }
   mqDark.addEventListener && mqDark.addEventListener('change', applyLook);
@@ -777,7 +777,7 @@
   $('#sq').oninput = () => { $('#sqX').hidden = !$('#sq').value; };
   $('#srForm').onsubmit = e => { e.preventDefault(); const q = $('#sq').value.trim(); if (!q) return; $('#sq').blur(); runSearch(q); };
   // 검색 결과는 세 가지만: 이름에 검색어가 있는 곳, 주소에 검색어가 있는 곳, 검색어가 가리키는 장소(예: 홍대 → 홍익대학교)에서 걸어서 5분(400m) 안
-  const NEAR_WALK = 400, ME_R = 2000;
+  const NEAR_WALK = 400, ME_R = 1000;
   const CAT_WORDS = { shelter: ['대피소', '대피장소', '옥외대피', '대피'], fire: ['소방서', '119', '안전센터'], hospital: ['병원', '의원', '응급실', '보건소'], pharmacy: ['약국'] };
   function bboxDist(c, bb) { // 점에서 사각형까지 거리(안이면 0)
     const x = Math.min(Math.max(c[0], bb[0]), bb[2]), y = Math.min(Math.max(c[1], bb[1]), bb[3]); return dist(c, [x, y]);
@@ -840,10 +840,10 @@
     let empty = '';
     if (!cats.length) empty = '';
     else if (!anyCat) empty = `<div class="note">${IC.info}<span>‘${esc(sr.q)}’ 검색 결과에는 고른 시설이 없어요. 다른 시설을 골라 보세요.</span></div>`;
-    else { const to = qn + ro(sr.target.name); empty = `<div class="note sr-empty">${IC.info}<span>${useMe ? `내 주변 2km 안에는 ‘${esc(sr.q)}’ 검색 결과가 없어요. ${to} 떠나 볼까요?` : `지금 지도에는 ‘${esc(sr.q)}’ 검색 결과가 없어요. 지도 여행은 잠깐 멈추고 ${to} 돌아가 볼까요?`}</span></div><button class="btn line sr-go" id="srGo">${to} 이동</button>`; }
+    else { const to = qn + ro(sr.target.name); empty = `<div class="note sr-empty">${IC.info}<span>${useMe ? `내 주변 1km 안에는 ‘${esc(sr.q)}’ 검색 결과가 없어요. ${to} 떠나 볼까요?` : `지금 지도에는 ‘${esc(sr.q)}’ 검색 결과가 없어요. 지도 여행은 잠깐 멈추고 ${to} 돌아가 볼까요?`}</span></div><button class="btn line sr-go" id="srGo">${to} 이동</button>`; }
     const body = `<div class="list-head"><h4>${esc(sr.q)} 검색 결과</h4><div class="basis" id="basis"><button data-b="me" class="${S.listBase === 'me' ? 'on' : ''}">내 위치 기준</button><button data-b="map" class="${S.listBase === 'map' ? 'on' : ''}">현재 지도 기준</button></div></div>
       <div class="cat-pick" id="catPick">${CAT_ORDER.map(k => `<button data-k="${k}" class="${cats.includes(k) ? 'on' : ''}"><i class="dot ${k}"></i>${CATS[k].label}</button>`).join('')}</div>
-      <div class="muted list-sub">${cats.length ? (useMe ? `내 위치 2km 안, 가까운 순` : (S.listBase === 'me' ? '위치를 찾지 못해 지도 가운데에서 가까운 순' : '지금 화면 안, 가운데에서 가까운 순')) + (more ? '으로 30곳까지' : '') : '보고 싶은 시설을 골라 주세요'}</div>
+      <div class="muted list-sub">${cats.length ? (useMe ? `내 위치 1km 안, 가까운 순` : (S.listBase === 'me' ? '위치를 찾지 못해 지도 가운데에서 가까운 순' : '지금 화면 안, 가운데에서 가까운 순')) + (more ? '으로 30곳까지' : '') : '보고 싶은 시설을 골라 주세요'}</div>
       <div class="list">${all.length ? all.map((p, i) => `<button class="row sr-row" data-i="${i}"><span class="ic" style="background:${CATS[p.cat].bg || CATS[p.cat].color}">${glyphSvg(p.cat)}</span><span class="tx"><b>${esc(p.name)}</b><small>${[g && dist(p.c, g.c) <= g.cautionR ? '통제 구역 안' : '', S.pos ? '도보 ' + fmtMin(dist(S.pos.c, p.c)) : '', why(p) || CATS[p.cat].label + (p.kind ? ' ' + esc(p.kind) : '')].filter(Boolean).join('<i class="sep"></i>')}</small></span><span class="rt">${fmtDist(S.pos ? dist(S.pos.c, p.c) : p.d)}</span></button>`).join('') : empty}</div>`;
     if (S.sheet === 'list') { $('#sheetBody').innerHTML = '<div class="sh-in">' + body + '</div>'; sheetTo(SH.state || 'half'); } else openSheet('list', body);
     document.querySelectorAll('#basis button').forEach(b => b.onclick = () => { S.listBase = b.dataset.b; listSearch(); });
@@ -1324,7 +1324,7 @@
         ${S.cases[0] ? `<button class="setrow" id="myCase"><span class="ic">${IC.doc}</span><span class="tx"><b>내 접수번호</b><small>${esc(S.cases[0].no)}</small></span></button>` : ''}
         <button class="setrow" id="devRow"><span class="ic">${IC.code}</span><span class="tx"><b>개발자 모드</b><small>${S.set.dev ? '켜짐' : '꺼짐'}</small></span><span class="switch ${S.set.dev ? 'on' : ''}"></span></button>
         ${S.set.dev ? `<button class="btn dark full" id="devOpen" style="margin-top:4px">시연 설정</button>` : ''}
-        <div class="ver">${CONFIG.name} 1.9</div>`;
+        <div class="ver">${CONFIG.name} 1.9.1</div>`;
       document.querySelectorAll('#setBody .segc').forEach(sg => sg.querySelectorAll('button').forEach(b => b.onclick = () => segSlide(sg, b, () => { S.set[sg.dataset.k] = b.dataset.v; saveSet(); applyLook(); draw(); })));
       const flip = (el, fn) => { el.classList.toggle('on'); setTimeout(fn, motionOn() ? 240 : 0); };
       $('#fsSys').onclick = e => flip(e.currentTarget, () => { S.set.fs = S.set.fs === 'system' ? 'm' : 'system'; saveSet(); applyLook(); draw(); });
