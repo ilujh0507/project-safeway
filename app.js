@@ -1359,7 +1359,7 @@
         ${S.cases[0] ? `<button class="setrow" id="myCase"><span class="ic">${IC.doc}</span><span class="tx"><b>내 접수번호</b><small>${esc(S.cases[0].no)}</small></span></button>` : ''}
         <button class="setrow" id="devRow"><span class="ic">${IC.code}</span><span class="tx"><b>개발자 모드</b><small>${S.set.dev ? '켜짐' : '꺼짐'}</small></span><span class="switch ${S.set.dev ? 'on' : ''}"></span></button>
         ${S.set.dev ? `<button class="btn dark full" id="devOpen" style="margin-top:4px">시연 설정</button>` : ''}
-        <div class="ver">${CONFIG.name} 1.9.10</div>`;
+        <div class="ver">${CONFIG.name} 1.9.11</div>`;
       document.querySelectorAll('#setBody .segc').forEach(sg => sg.querySelectorAll('button').forEach(b => b.onclick = () => segSlide(sg, b, () => { S.set[sg.dataset.k] = b.dataset.v; saveSet(); applyLook(); draw(); })));
       const flip = (el, fn) => { el.classList.toggle('on'); setTimeout(fn, motionOn() ? 240 : 0); };
       $('#fsSys').onclick = e => flip(e.currentTarget, () => { S.set.fs = S.set.fs === 'system' ? 'm' : 'system'; saveSet(); applyLook(); draw(); });
@@ -1492,7 +1492,12 @@
     const pi = PRESETS.findIndex(p => inRing(c, p.ring) || dist(c, centroid(p.ring)) < 25); if (pi >= 0) return presetBuilding(pi);
     const pt = map.project(c); let ring = null, hgt = null;
     const fs = map.queryRenderedFeatures([[pt.x - 6, pt.y - 6], [pt.x + 6, pt.y + 6]], { layers: ['building'] });
-    if (fs.length) { const g = fs[0].geometry; ring = g.type === 'Polygon' ? g.coordinates[0] : g.coordinates[0][0]; hgt = fs[0].properties.render_height || null; }
+    if (fs.length) {
+      // 지도 타일은 건물 여러 채를 한 덩어리(MultiPolygon)로 줄 때가 있어, 누른 곳을 품은(없으면 가장 가까운) 건물 하나만 고른다
+      let best = null, bestD = Infinity;
+      fs.forEach(f => { const g = f.geometry; const polys = g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : []; polys.forEach(pg => { const r = pg[0]; if (!r || r.length < 4) return; const d = inRing(c, r) ? 0 : dist(c, centroid(r)); if (d < bestD) { bestD = d; best = { r, f }; } }); });
+      if (best && bestD < 60) { ring = best.r; hgt = best.f.properties.render_height || null; }
+    }
     if (!ring) { const sq = [45, 135, 225, 315].map(a => offset(c, 18, a)); sq.push(sq[0]); ring = sq; }
     const ctr = centroid(ring);
     const id = 'T' + hashStr(ctr[0].toFixed(5) + ',' + ctr[1].toFixed(5)).toString(36);
