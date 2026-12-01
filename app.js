@@ -178,13 +178,13 @@
   function inSeoul(c) { return !!(PLACES.seoul && inRing(c, PLACES.seoul[0])); }
   function farMin() { return S.cat ? 10.5 : 12.5; }
   function refreshPoi() {
-    ['poi', 'poi-far'].forEach(l => { if (!map.getLayer(l)) return; map.setFilter(l, poiFilter(l === 'poi')); map.setLayoutProperty(l, 'icon-allow-overlap', !!S.cat); });
+    ['poi', 'poi-far'].forEach(l => { if (!map.getLayer(l)) return; map.setFilter(l, poiFilter(l === 'poi')); map.setLayoutProperty(l, 'icon-allow-overlap', !!(S.cat || (S.searchCats && S.searchCats.length))); });
     if (map.getLayer('poi-far')) map.setLayerZoomRange('poi-far', farMin(), 24);
     if (map.getLayer('poi')) map.setFilter('poi', poiFilter(true));
     if (map.getLayer('place-label') && PLACES.seoul) map.setFilter('place-label', ['all', ['in', ['get', 'class'], ['literal', ['city', 'town', 'borough', 'suburb', 'quarter', 'neighbourhood', 'village']]], ['any', ['==', ['get', 'class'], 'city'], ['!', ['within', { type: 'Polygon', coordinates: PLACES.seoul }]]]]);
   }
   function poiFilter(tiles) {
-    const subs = S.cat ? SUBCLASS[S.cat] : [].concat(...Object.values(SUBCLASS));
+    const subs = S.searchCats ? [].concat(...S.searchCats.map(k => SUBCLASS[k])) : S.cat ? SUBCLASS[S.cat] : [].concat(...Object.values(SUBCLASS));
     const f = ['all', ['in', ['get', 'subclass'], ['literal', subs]], ['has', 'name']];
     if (tiles && PLACES.seoul) f.push(['!', ['within', { type: 'Polygon', coordinates: PLACES.seoul }]]);
     if (S.selPlace && S.selPlace.id != null) f.push(['!=', ['id'], S.selPlace.id]);
@@ -293,6 +293,7 @@
     return offset(b.center, g.cautionR + 140, 200);
   }
   function setPos(c, acc, h) {
+    setTimeout(() => { if (S.inc && incShown() !== S._shown) renderStatus(); }, 0);
     S.pos = { c, acc: acc || 5, h: h, t: Date.now() };
     updateMe(); geoListeners.forEach(f => f(S.pos)); onPosition();
   }
@@ -357,17 +358,22 @@
   }
   function incText(inc) { return inc.b.short || inc.b.name; }
   function fireWhere(inc) { return Plan.floorText(inc.floor) + ' ' + inc.side + ' 구역'; }
+  // 주변 화재만 알림: 재난문자(링크·알림)로 받은 화재이거나, 내 위치가 화재 지점에서 NEAR_M 안일 때. 위치를 모르면 안전하게 표시
+  const NEAR_M = 3000;
+  function incShown() { if (!S.inc) return false; if (S.inc.recv || !S.pos) return true; return dist(S.pos.c, S.inc.b.center || centroid(S.inc.b.ring)) <= NEAR_M; }
   function renderStatus() {
-    const pill = $('#statusPill'); const live = S.inc && S.inc.status !== 'out';
+    const pill = $('#statusPill'); const shown = incShown(); const live = shown && S.inc.status !== 'out'; S._shown = shown;
     const w0 = pill.offsetWidth; pill.style.width = '';
-    pill.classList.toggle('alert', !!live); pill.classList.toggle('quiet', !S.inc); document.body.classList.toggle('live', !!live); // 화재 중엔 검색창 숨김
-    $('#statusTitle').textContent = live ? incText(S.inc) + ' 화재' : (S.inc ? incText(S.inc) + ' 화재 진화' : CONFIG.name);
-    $('#statusSub').innerHTML = live ? esc(fireWhere(S.inc)) + '<i class="sep"></i>' + hhmm(S.inc.updated) + ' 갱신' : (S.inc ? hhmm(S.inc.updated) + ' 진화 완료<i class="sep"></i>출입 통제 중' : '주변 화재 없음');
+    if (live && S.searching) exitSearch(true);
+    pill.classList.toggle('alert', !!live); pill.classList.toggle('quiet', !shown); document.body.classList.toggle('live', !!live); // 화재 중엔 검색 불가
+    $('#statusTitle').textContent = live ? incText(S.inc) + ' 화재' : (shown ? incText(S.inc) + ' 화재 진화' : CONFIG.name);
+    $('#statusSub').innerHTML = live ? esc(fireWhere(S.inc)) + '<i class="sep"></i>' + hhmm(S.inc.updated) + ' 갱신' : (shown ? hhmm(S.inc.updated) + ' 진화 완료<i class="sep"></i>출입 통제 중' : '주변 화재 없음');
     const w1 = pill.offsetWidth;
     if (w0 && Math.abs(w1 - w0) > 2 && motionOn() && !document.body.classList.contains('care')) { pill.style.width = w0 + 'px'; pill.offsetWidth; pill.style.width = w1 + 'px'; clearTimeout(pill._wt); pill._wt = setTimeout(() => { pill.style.width = ''; }, 560); }
     if (S.em) renderEm();
   }
-  $('#statusPill').onclick = () => { if (S.inc) openIncidentCard(); };
+  $('#statusPill').onclick = e => { if (S.searching) return; if (S.inc && incShown()) openIncidentCard(); else enterSearch(); };
+  $('#statusPill').onkeydown = e => { if (e.key === 'Enter' && !S.searching) $('#statusPill').onclick(e); };
   function openIncidentCard() {
     if (!S.inc) return; const g = incGeo(S.inc), live = S.inc.status !== 'out';
     map.easeTo({ center: g.c, zoom: 16, duration: dur(700) });
@@ -736,54 +742,64 @@
     if (S.cat) setTimeout(listCat, 250); else closeSheet();
   });
   S.listBase = 'me';
-  /* ================= 장소 검색 (평소에만) ================= */
-  $('#btnSearch').onclick = openSearch;
-  function showShelters(c, z) {
-    map.jumpTo({ center: c, zoom: z });
-    S.cat = 'shelter'; S.listBase = 'map';
-    document.querySelectorAll('#chips .chip').forEach(x => x.classList.toggle('on', x.dataset.cat === S.cat));
-    refreshPoi(); setTimeout(listCat, 300);
+  /* ================= 장소 검색 (평소에만, 지도 위에서) ================= */
+  // 위쪽 알약을 누르면 가로로 늘어나며 입력창이 되고, 엔터를 치면 지도와 하단 카드로 결과를 보여 준다
+  S.searching = false; S.searchCats = null;
+  const CAT_ORDER = ['shelter', 'fire', 'hospital', 'pharmacy'];
+  function enterSearch() {
+    if (S.searching || (S.inc && incShown() && S.inc.status !== 'out')) return;
+    S.searching = true; document.body.classList.add('searching');
+    if (S.cat) { S.cat = null; document.querySelectorAll('#chips .chip').forEach(x => x.classList.remove('on')); refreshPoi(); if (S.sheet === 'list') closeSheet(); }
+    const inp = $('#sq'); inp.tabIndex = 0; setTimeout(() => inp.focus(), motionOn() ? 120 : 0);
   }
-  function openSearch() {
-    if (S.inc && S.inc.status !== 'out') return;
-    const recent = LS.get('recent', []);
-    openLayer(`<div class="lhead srch-head"><button class="back" data-close>${IC.back}</button><div class="srch-box"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="sq" type="search" enterkeyhint="search" autocomplete="off" placeholder="동네, 장소, 주소 검색"><button id="sqX" class="srch-x" hidden aria-label="지우기">${IC.close}</button></div></div><div class="lbody" id="srBody"></div>`);
-    const inp = $('#sq'), body = $('#srBody'); let seq = 0, nomT = 0;
-    const row = (ic, cls, t, sub, i) => `<button class="row sr-row" data-i="${i}"><span class="ic ${cls}">${ic}</span><span class="tx"><b>${t}</b><small>${sub}</small></span></button>`;
-    const pinIc = '<svg viewBox="0 0 24 24"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>';
-    let items = [];
-    const pick = it => {
-      const r = LS.get('recent', []).filter(x => x.t !== it.t); r.unshift({ t: it.t, sub: it.sub, c: it.c, z: it.z, place: it.place ? { cat: it.place.cat, name: it.place.name, c: it.place.c, sub: it.place.sub, tel: it.place.tel, kind: it.place.kind, key: it.place.key } : null }); LS.set('recent', r.slice(0, 6));
-      closeAllLayers(); setTab('map');
-      if (it.place) { map.jumpTo({ center: it.place.c, zoom: Math.max(map.getZoom(), 16.5) }); openPlace(it.place); }
-      else showShelters(it.c, it.z);
-    };
-    const render = (q, nom) => {
-      if (!q) {
-        items = recent.map(x => Object.assign({}, x));
-        body.innerHTML = `<div class="sr-hint"><b>어디의 대피장소를 찾을까요?</b><span>동 이름이나 장소, 주소를 입력하면 그 주변 대피장소를 보여드려요.</span></div>` + (items.length ? `<div class="sr-lbl">최근 검색</div><div class="list">${items.map((x, i) => row(x.place ? glyphSvg(x.place.cat) : pinIc, x.place ? 'sr-' + x.place.cat : 'sr-area', esc(x.t), x.sub || '', i)).join('')}</div>` : '');
-      } else {
-        const ql = q.replace(/\s+/g, '');
-        const areas = (PLACES.labels || []).filter(l => l.n.includes(ql)).sort((a, b) => a.l - b.l || a.n.length - b.n.length).slice(0, 5).map(l => ({ t: l.n, sub: (l.l === 6 ? '서울 구' : '서울 동') + '<i class="sep"></i>주변 대피장소 보기', c: l.c, z: l.l === 6 ? 14 : 15.5 }));
-        const me = S.pos ? S.pos.c : map.getCenter().toArray();
-        const pls = PLACES.list.filter(p => p.name.replace(/\s+/g, '').includes(ql)).map(p => ({ p, d: dist(me, p.c) })).sort((a, b) => (a.p.cat === 'shelter' ? 0 : 1) - (b.p.cat === 'shelter' ? 0 : 1) || a.d - b.d).slice(0, 12)
-          .map(({ p, d }) => ({ t: p.name, sub: CATS[p.cat].label + (p.kind ? ' ' + esc(p.kind) : '') + '<i class="sep"></i>' + fmtDist(d), place: p }));
-        const noms = (nom || []).map(n => ({ t: n.name || n.display_name.split(',')[0], sub: esc(n.display_name.split(',').slice(0, 3).reverse().join(' ').trim()) + '<i class="sep"></i>주변 대피장소 보기', c: [+n.lon, +n.lat], z: 16 }));
-        const seenT = new Set(areas.map(x => x.t)); const nomsU = noms.filter(x => { const k = x.t; if (seenT.has(k)) return false; seenT.add(k); return true; });
-        items = areas.concat(pls, nomsU);
-        body.innerHTML = items.length ? `<div class="list">${items.map((x, i) => row(x.place ? glyphSvg(x.place.cat) : pinIc, x.place ? 'sr-' + x.place.cat : 'sr-area', esc(x.t).replace(esc(q), '<em>' + esc(q) + '</em>'), x.sub, i)).join('')}</div>` + (nom ? '' : '<div class="sr-more">주소도 찾고 있어요</div>')
-          : (nom ? '<div class="note">' + IC.info + '<span>찾는 곳이 없어요. 동 이름이나 다른 이름으로 검색해 보세요.</span></div>' : '<div class="sr-more">찾고 있어요</div>');
-      }
-      body.querySelectorAll('.sr-row').forEach(b => b.onclick = () => { const it = items[+b.dataset.i]; if (it.place && !it.place.key) it.place.key = it.place.cat + it.place.name; pick(it); });
-    };
-    inp.oninput = () => {
-      const q = inp.value.trim(); $('#sqX').hidden = !q; const my = ++seq; render(q, q ? null : undefined); clearTimeout(nomT);
-      if (q.length < 2 || !navigator.onLine) { if (q) render(q, []); return; }
-      nomT = setTimeout(() => fetchJSON(`${CONFIG.nominatim}/search?format=json&q=${encodeURIComponent(q)}&countrycodes=kr&accept-language=ko&limit=6&viewbox=126.76,37.70,127.19,37.42`, null, 7000).then(j => { if (my === seq) render(q, j || []); }).catch(() => { if (my === seq) render(q, []); }), 600);
-    };
-    inp.onkeydown = e => { if (e.key === 'Enter') { inp.blur(); } };
-    $('#sqX').onclick = () => { inp.value = ''; inp.oninput(); inp.focus(); };
-    render(''); setTimeout(() => inp.focus(), 80);
+  function exitSearch(silent) {
+    if (!S.searching) return;
+    S.searching = false; document.body.classList.remove('searching');
+    const inp = $('#sq'); inp.blur(); inp.value = ''; inp.tabIndex = -1; $('#sqX').hidden = true;
+    S.searchCats = null; S.search = null; refreshPoi(); if (S.sheet === 'list') closeSheet();
+  }
+  $('#srBack').onclick = e => { e.stopPropagation(); exitSearch(); };
+  $('#sqX').onclick = e => { e.stopPropagation(); $('#sq').value = ''; $('#sqX').hidden = true; $('#sq').focus(); };
+  $('#sq').oninput = () => { $('#sqX').hidden = !$('#sq').value; };
+  $('#srForm').onsubmit = e => { e.preventDefault(); const q = $('#sq').value.trim(); if (!q) return; $('#sq').blur(); runSearch(q); };
+  async function runSearch(q) {
+    const ql = q.replace(/\s+/g, '');
+    const area = (PLACES.labels || []).filter(l => l.n.includes(ql)).sort((a, b) => (a.n === ql ? 0 : 1) - (b.n === ql ? 0 : 1) || a.l - b.l || a.n.length - b.n.length)[0];
+    const me = S.pos ? S.pos.c : map.getCenter().toArray();
+    const named = area ? [] : PLACES.list.filter(p => p.name.replace(/\s+/g, '').includes(ql)).sort((a, b) => dist(me, a.c) - dist(me, b.c)).slice(0, 8);
+    let target = null;
+    if (area) target = { name: area.n, c: area.c, z: area.l === 6 ? 14 : 15.5 };
+    else if (named.length) target = { name: q, c: named[0].c, z: 15.5 };
+    else if (navigator.onLine) {
+      toast('찾고 있어요');
+      try { const j = await fetchJSON(`${CONFIG.nominatim}/search?format=json&q=${encodeURIComponent(q)}&countrycodes=kr&accept-language=ko&limit=1&viewbox=126.76,37.70,127.19,37.42`, null, 7000); if (j && j[0]) target = { name: j[0].name || q, c: [+j[0].lon, +j[0].lat], z: 16 }; } catch (e) { }
+    }
+    if (!S.searching) return;
+    if (!target) { toast('찾는 곳이 없어요. 동 이름으로 검색해 보세요'); return; }
+    const cats = named.length ? [...new Set(named.map(p => p.cat))] : ['shelter'];
+    S.search = { q, target, named, cats: S.searchCats || cats }; S.searchCats = S.search.cats; S.listBase = 'map';
+    map.jumpTo({ center: target.c, zoom: target.z }); refreshPoi(); setTimeout(listSearch, 250);
+  }
+  function listSearch() {
+    if (!S.searching || !S.search) return;
+    const sr = S.search, cats = S.searchCats || [];
+    const useMe = S.listBase === 'me' && S.pos;
+    const ctr = useMe ? S.pos.c : map.getCenter().toArray();
+    let all = [];
+    const named = sr.named.filter(p => cats.includes(p.cat));
+    const seen = new Set(named.map(p => p.key));
+    let near = placesAround(ctr, 3000).filter(p => cats.includes(p.cat) && !seen.has(p.key));
+    if (!useMe) { const bb = map.getBounds(); near = near.filter(p => bb.contains(p.c)); }
+    all = named.map(p => Object.assign({}, p, { d: dist(ctr, p.c), hit: true })).concat(near.slice(0, 20));
+    const g = S.inc && S.inc.status !== 'out' ? incGeo(S.inc) : null;
+    const body = `<div class="list-head"><h4>${esc(sr.target.name)} ${sr.named.length ? '검색 결과' : '주변'}</h4><div class="basis" id="basis"><button data-b="me" class="${S.listBase === 'me' ? 'on' : ''}">내 위치 기준</button><button data-b="map" class="${S.listBase === 'map' ? 'on' : ''}">현재 지도 기준</button></div></div>
+      <div class="cat-pick" id="catPick">${CAT_ORDER.map(k => `<button data-k="${k}" class="${cats.includes(k) ? 'on' : ''}"><i class="dot ${k}"></i>${CATS[k].label}</button>`).join('')}</div>
+      <div class="muted list-sub">${cats.length ? (useMe ? '내 위치에서 가까운 순' : '지금 화면 안, 가운데에서 가까운 순') : '보고 싶은 시설을 골라 주세요'}</div>
+      <div class="list">${all.length ? all.map((p, i) => `<button class="row" data-i="${i}"><span class="ic" style="background:${CATS[p.cat].bg || CATS[p.cat].color}">${glyphSvg(p.cat)}</span><span class="tx"><b>${esc(p.name)}</b><small>${CATS[p.cat].label}${p.kind ? ' ' + esc(p.kind) : ''}${g && dist(p.c, g.c) <= g.cautionR ? '<i class="sep"></i>통제 구역 안' : ''}${S.pos ? '<i class="sep"></i>도보 ' + fmtMin(dist(S.pos.c, p.c)) : ''}</small></span><span class="rt">${fmtDist(S.pos ? dist(S.pos.c, p.c) : p.d)}</span></button>`).join('') : (cats.length ? '<div class="note">' + IC.info + '<span>이 화면 안에는 없어요. 지도를 움직이거나 축소해 보세요.</span></div>' : '')}</div>`;
+    if (S.sheet === 'list') { $('#sheetBody').innerHTML = '<div class="sh-in">' + body + '</div>'; sheetTo(SH.state || 'half'); } else openSheet('list', body);
+    document.querySelectorAll('#basis button').forEach(b => b.onclick = () => { S.listBase = b.dataset.b; listSearch(); });
+    document.querySelectorAll('#catPick button').forEach(b => b.onclick = () => { const k = b.dataset.k; const cs = S.searchCats || []; S.searchCats = cs.includes(k) ? cs.filter(x => x !== k) : CAT_ORDER.filter(x => x === k || cs.includes(x)); S.search.cats = S.searchCats; refreshPoi(); listSearch(); });
+    document.querySelectorAll('#sheetBody .row').forEach(b => b.onclick = () => { const p = all[+b.dataset.i]; map.jumpTo({ zoom: Math.max(map.getZoom(), 16.5) }); openPlace(p); });
   }
   function listCat() {
     const useMe = S.listBase === 'me' && S.pos;
@@ -793,7 +809,7 @@
     all = all.slice(0, 20);
     const g = S.inc && S.inc.status !== 'out' ? incGeo(S.inc) : null;
     const body = `<div class="list-head"><h4>가까운 ${CATS[S.cat].label}</h4><div class="basis" id="basis"><button data-b="me" class="${S.listBase === 'me' ? 'on' : ''}">내 위치 기준</button><button data-b="map" class="${S.listBase === 'map' ? 'on' : ''}">현재 지도 기준</button></div></div>
-      <div class="muted" style="font-size:.82rem">${useMe ? '내 위치에서 가까운 순' : (S.listBase === 'me' ? '위치를 찾지 못해 지도 가운데에서 가까운 순' : '지금 화면 안, 가운데에서 가까운 순')}</div>
+      <div class="muted list-sub">${useMe ? '내 위치에서 가까운 순' : (S.listBase === 'me' ? '위치를 찾지 못해 지도 가운데에서 가까운 순' : '지금 화면 안, 가운데에서 가까운 순')}</div>
       <div class="list">${all.length ? all.map((p, i) => `<button class="row" data-i="${i}"><span class="ic" style="background:${CATS[p.cat].bg || CATS[p.cat].color}${CATS[p.cat].ring ? ';box-shadow:0 0 0 3px ' + CATS[p.cat].ring + ' inset' : ''}">${glyphSvg(p.cat)}</span><span class="tx"><b>${esc(p.name)}</b><small>${g && dist(p.c, g.c) <= g.cautionR ? '통제 구역 안<i class="sep"></i>' : ''}${S.pos ? '도보 ' + fmtMin(dist(S.pos.c, p.c)) : ''}</small></span><span class="rt">${fmtDist(S.pos ? dist(S.pos.c, p.c) : p.d)}</span></button>`).join('') : '<div class="note">' + IC.info + '<span>' + (useMe ? '근처에서 찾지 못했어요. ' : '이 화면 안에는 없어요. ') + '지도를 움직이거나 축소해 보세요.</span></div>'}</div>`;
     if (S.sheet === 'list') { $('#sheetBody').innerHTML = '<div class="sh-in">' + body + '</div>'; sheetTo(SH.state || 'half'); } else openSheet('list', body);
     document.querySelectorAll('#basis button').forEach(b => b.onclick = () => { S.listBase = b.dataset.b; listCat(); });
@@ -896,6 +912,7 @@
   /* ================= 탭 ================= */
   document.querySelectorAll('#tabbar .tab').forEach(t => t.onclick = () => setTab(t.dataset.tab));
   function setTab(t, quiet) {
+    if (t !== 'map' && S.searching) exitSearch();
     S.tab = t; document.querySelectorAll('#tabbar .tab').forEach(x => x.classList.toggle('on', x.dataset.tab === t));
     const on = document.querySelector('#tabbar .tab.on'); $('#tabInd').style.transform = 'translateX(' + (on.offsetLeft - 6) + 'px)';
     if (t === 'care') show($('#care')); else leave($('#care')); document.body.classList.toggle('care', t === 'care'); if (t === 'care') { closeSheet(); renderCare(); $('#care').scrollTop = 0; }
@@ -1257,7 +1274,7 @@
         ${S.cases[0] ? `<button class="setrow" id="myCase"><span class="ic">${IC.doc}</span><span class="tx"><b>내 접수번호</b><small>${esc(S.cases[0].no)}</small></span></button>` : ''}
         <button class="setrow" id="devRow"><span class="ic">${IC.code}</span><span class="tx"><b>개발자 모드</b><small>${S.set.dev ? '켜짐' : '꺼짐'}</small></span><span class="switch ${S.set.dev ? 'on' : ''}"></span></button>
         ${S.set.dev ? `<button class="btn dark full" id="devOpen" style="margin-top:4px">시연 설정</button>` : ''}
-        <div class="ver">${CONFIG.name} 1.7</div>`;
+        <div class="ver">${CONFIG.name} 1.8</div>`;
       document.querySelectorAll('#setBody .segc').forEach(sg => sg.querySelectorAll('button').forEach(b => b.onclick = () => segSlide(sg, b, () => { S.set[sg.dataset.k] = b.dataset.v; saveSet(); applyLook(); draw(); })));
       const flip = (el, fn) => { el.classList.toggle('on'); setTimeout(fn, motionOn() ? 240 : 0); };
       $('#fsSys').onclick = e => flip(e.currentTarget, () => { S.set.fs = S.set.fs === 'system' ? 'm' : 'system'; saveSet(); applyLook(); draw(); });
@@ -1423,6 +1440,7 @@
     $('#da-me').onclick = () => { closeModal(); S.set.loc = 'sim'; saveSet(); stopGeo(); setPos(c, 6, null); };
   }
   function pushCBS() {
+    if (S.inc) { S.inc.recv = true; saveInc(); renderStatus(); }
     const inc = S.inc; const link = location.origin + location.pathname + '?alert=' + encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(Object.assign({}, inc, { b: Object.assign({}, inc.b, { ring: inc.b.ring.map(q => [+q[0].toFixed(6), +q[1].toFixed(6)]), center: [+inc.b.center[0].toFixed(6), +inc.b.center[1].toFixed(6)] }) }))))));
     const el = $('#push');
     el.innerHTML = `<div class="ph"><span>긴급재난문자</span><span>지금</span></div><b>[긴급재난문자]</b><p>${hhmm(inc.started)} ${esc(inc.b.addr || '')} ${esc(inc.b.name)} ${esc(Plan.floorText(inc.floor))} 화재 발생. 건물 안에 계신 분은 엘리베이터를 쓰지 말고 계단으로 대피하세요. 대피 안내 <a>${esc(link.replace(/^https?:\/\//, '').slice(0, 38))}…</a></p>`;
@@ -1436,7 +1454,7 @@
   function fillLogos() { document.querySelectorAll('[data-logo]').forEach(e => e.innerHTML = CONFIG.logoSvg); }
   function readLink() {
     const q = new URLSearchParams(location.search); const a = q.get('alert'); if (!a) return false;
-    try { const o = JSON.parse(decodeURIComponent(escape(atob(a)))); if (o && o.b && o.b.ring) { S.inc = o; saveInc(); } } catch (e) { }
+    try { const o = JSON.parse(decodeURIComponent(escape(atob(a)))); if (o && o.b && o.b.ring) { o.recv = true; S.inc = o; saveInc(); } } catch (e) { }
     return true;
   }
   // 입력칸 포커스 등으로 화면 전체가 밀려 올라가지 않게 고정
