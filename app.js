@@ -60,6 +60,7 @@
   function fetchJSON(url, opt, ms) { const c = new AbortController(); const t = setTimeout(() => c.abort(), ms || 9000); return fetch(url, Object.assign({ signal: c.signal }, opt || {})).then(r => { clearTimeout(t); if (!r.ok) throw new Error(r.status); return r.json(); }); }
   const IC = {
     back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+    down: '<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>',
     expand: '<svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
     close: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
     arrow: '<svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
@@ -1000,12 +1001,17 @@
     const L = openLayer(`<div class="lhead"><button class="back" data-close>${IC.back}</button><div class="t">${esc(b.name)}</div></div><div class="lbody" id="planBody"></div>`);
     function draw() {
       const f = st.floor;
-      let h = `<div class="eyebrow" style="margin:2px 0 8px">지금 계신 층을 고르세요</div><div class="seg" id="flSeg">${floors.map(x => `<button data-f="${x}" class="${x === f ? 'on' : ''} ${x === S.inc.floor ? 'fire' : ''}">${Plan.floorShort(x)}</button>`).join('')}</div>`;
+      let h = '';
       if (!f) { h = `<div class="plan-guide" style="margin-top:0"><b>엘리베이터 대신 계단으로 대피하세요.</b><small>발화 위치 ${esc(fireWhere(S.inc))}<br>지금 계신 층을 고르면 그 층의 피난안내도와 대피 경로를 보여드려요.</small></div><div class="eyebrow" style="margin:18px 0 10px">지금 계신 층</div><div class="flgrid" id="flSeg">${floors.map(x => `<button data-f="${x}" class="${x === S.inc.floor ? 'fire' : ''}">${Plan.floorShort(x)}${x === S.inc.floor ? '<i>발화</i>' : ''}</button>`).join('')}</div>`; $('#planBody').innerHTML = h; bind(); return; }
       if (false) { h += `<div class="plan-guide"><b>엘리베이터 대신 계단으로 대피하세요.</b><small>발화 위치 ${esc(fireWhere(S.inc))}<br>층을 고르면 그 층의 안내도와 대피 경로를 보여드려요.</small></div>`; $('#planBody').innerHTML = h; bind(); return; }
       const photo = LS.get(photoKey(b.id, f), null);
       const r = Plan.render(b, f, { roomId: st.room, fire: S.inc });
-      if (!photo) h += `<div class="eyebrow" style="margin:4px 0 8px">어디에 계세요?</div><div class="seg rooms" id="rmSeg"><button data-r="" class="${!st.room ? 'on' : ''}">잘 모르겠어요</button>${r.rooms.map(x => `<button data-r="${x.id}" class="${x.id === st.room ? 'on' : ''}">${esc(x.name)}</button>`).join('')}</div>`;
+      // 층과 계신 곳: 누르면 폰 기본 선택창이 뜨는 드롭다운
+      const fOpts = floors.slice().reverse().map(x => `<option value="${x}" ${x === f ? 'selected' : ''}>${Plan.floorText(x)}${x === S.inc.floor ? ' (불이 난 층)' : ''}</option>`).join('');
+      const curRoom = !photo && st.room ? r.rooms.find(x => x.id === st.room) : null;
+      h += `<div class="picks${photo ? ' one' : ''}"><label class="pick"><span class="k">지금 계신 층</span><b>${Plan.floorText(f)}${f === S.inc.floor ? '<i class="ftag">발화</i>' : ''}</b><span class="chev">${IC.down}</span><select id="flSel" aria-label="지금 계신 층">${fOpts}</select></label>`;
+      if (!photo) h += `<label class="pick"><span class="k">계신 곳</span><b class="${curRoom ? '' : 'none'}">${curRoom ? esc(curRoom.name) : '잘 모르겠어요'}</b><span class="chev">${IC.down}</span><select id="rmSel" aria-label="계신 곳"><option value="">잘 모르겠어요</option>${r.rooms.map(x => `<option value="${x.id}" ${x.id === st.room ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>`;
+      h += `</div>`;
       h += `<div class="plan-guide"><b>${photo ? '안내도의 피난 경로 화살표를 따라 가까운 비상계단으로 대피하세요.' : esc(r.text)}</b><small>${Plan.floorText(f)}${f === S.inc.floor ? ', 불이 난 층이에요. 낮은 자세로, 지나온 문은 닫으세요.' : (Plan.floorNum(f) > Plan.floorNum(S.inc.floor) ? ', 불이 난 층보다 위예요. 연기에 주의하세요.' : '')}</small></div>`;
       h += `<div class="zoombox" id="zb"><div class="zin" id="zin">${photo ? `<img src="${photo}" alt="${esc(b.name)} ${Plan.floorText(f)} 피난안내도">` : r.svg}</div><div class="zoomhint"><button data-z="-1">−</button><button data-z="1">+</button></div></div>`;
       h += `<div class="muted" style="font-size:.78rem;margin-top:8px;text-align:center">두 손가락으로 확대할 수 있어요</div><button class="btn line full" id="planFull" style="margin-top:12px">${IC.expand}전체 화면으로 보기</button>`;
@@ -1015,6 +1021,8 @@
     function bind() {
       document.querySelectorAll('#flSeg button').forEach(x => x.onclick = () => { st.floor = x.dataset.f; st.room = null; save(); draw(); });
       document.querySelectorAll('#rmSeg button').forEach(x => x.onclick = () => { st.room = x.dataset.r || null; save(); draw(); });
+      const fs = $('#flSel'); if (fs) fs.onchange = () => { st.floor = fs.value; st.room = null; save(); draw(); };
+      const rs = $('#rmSel'); if (rs) rs.onchange = () => { st.room = rs.value || null; save(); draw(); };
       const on = document.querySelector('#flSeg .on'); if (on) on.scrollIntoView({ inline: 'center', block: 'nearest' });
     }
     function save() { if (S.em) { S.em.floor = st.floor; S.em.room = st.room; renderEm(); } }
@@ -1330,7 +1338,7 @@
     document.querySelectorAll('#layer .seg [data-v]').forEach(b => b.onclick = () => { c.visitAt = b.dataset.v; saveCases(); toast(c.visitAt + ' 방문 예약됐어요'); replaceLayer($('#layer').innerHTML); closeLayer(); statusLayer(c); });
   }
   function advanceCase(kind) {
-    const c = S.cases[0]; if (!c) { toast('신청 내역이 없어요'); return; }
+    const c = S.cases.find(x => x.state !== 'done' && x.state !== 'closed'); if (!c) { toast(S.cases.length ? '진행 중인 신청이 없어요' : '신청 내역이 없어요'); return; } // 위에서부터 끝나지 않은 신청을 하나씩
     if (kind === 'next') { const order = ['recv', 'consult', 'docs', 'done']; const i = order.indexOf(c.state === 'more' ? 'docs' : c.state); if (i < 0 || i >= 3) return; c.state = order[i + 1]; }
     else if (kind === 'more') { c.state = 'more'; c.more = { doc: '진료비 계산서', why: '카드 영수증은 받을 수 없어요. 병원에서 받은 진료비 계산서 사진이 필요해요.' }; }
     else if (kind === 'visit') { c.needVisit = true; }
@@ -1359,7 +1367,7 @@
         ${S.cases[0] ? `<button class="setrow" id="myCase"><span class="ic">${IC.doc}</span><span class="tx"><b>내 접수번호</b><small>${esc(S.cases[0].no)}</small></span></button>` : ''}
         <button class="setrow" id="devRow"><span class="ic">${IC.code}</span><span class="tx"><b>개발자 모드</b><small>${S.set.dev ? '켜짐' : '꺼짐'}</small></span><span class="switch ${S.set.dev ? 'on' : ''}"></span></button>
         ${S.set.dev ? `<button class="btn dark full" id="devOpen" style="margin-top:4px">시연 설정</button>` : ''}
-        <div class="ver">${CONFIG.name} 1.9.11</div>`;
+        <div class="ver">${CONFIG.name} 1.9.12</div>`;
       document.querySelectorAll('#setBody .segc').forEach(sg => sg.querySelectorAll('button').forEach(b => b.onclick = () => segSlide(sg, b, () => { S.set[sg.dataset.k] = b.dataset.v; saveSet(); applyLook(); draw(); })));
       const flip = (el, fn) => { el.classList.toggle('on'); setTimeout(fn, motionOn() ? 240 : 0); };
       $('#fsSys').onclick = e => flip(e.currentTarget, () => { S.set.fs = S.set.fs === 'system' ? 'm' : 'system'; saveSet(); applyLook(); draw(); });

@@ -744,3 +744,15 @@ body.searching #chips > *{ pointer-events:none; }
 #care.care-back{ animation:layerPop var(--d) var(--ease); }
 /* 아이폰: 두 번 톡 확대와 화면 전체 확대를 막아 지도 가운데가 어긋나지 않게 */
 html,body{ touch-action:manipulation; }
+/* 피난안내도 층과 계신 곳: 드롭다운 */
+.picks{ display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:2px 0 12px; }
+.picks.one{ grid-template-columns:1fr; }
+.pick{ position:relative; display:flex; flex-direction:column; justify-content:center; gap:2px; min-width:0; height:4rem; padding:0 2.6rem 0 1.05rem; background:var(--card); border-radius:var(--r-md); border:1.5px solid transparent; transition:border-color var(--d2) var(--ease); }
+.pick:focus-within{ border-color:var(--ink); }
+.pick .k{ font-size:.76rem; font-weight:600; color:var(--sub); }
+.pick b{ display:flex; align-items:center; gap:.4rem; min-width:0; font-size:1.08rem; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.pick b.none{ color:var(--sub); font-weight:700; }
+.pick .ftag{ flex:none; font-style:normal; font-size:.7rem; font-weight:800; color:var(--danger); background:var(--danger-soft); padding:2px 7px; border-radius:999px; }
+.pick .chev{ position:absolute; right:.9rem; top:50%; width:1.15rem; height:1.15rem; margin-top:-.575rem; color:var(--sub); pointer-events:none; }
+.pick .chev svg{ width:100%; height:100%; }
+.pick select{ position:absolute; inset:0; width:100%; height:100%; opacity:0; font-size:16px; border:0; -webkit-appearance:none; appearance:none; cursor:pointer; }
