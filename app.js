@@ -127,8 +127,9 @@
   /* ================= 지도 ================= */
   let map, styleTheme = null, meMarker, fireMarker, boundaryMarker, destMarker;
   function mapStyle(dark) {
-    const c = dark ? { bg: '#0E1430', water: '#0A1A3C', park: '#122340', wood: '#13223F', bld: '#1A2244', bldL: '#232C52', road: '#252F57', roadMajor: '#2D3866', roadCase: '#121935', label: '#7480A6', labelHalo: '#0E1430', rail: '#2B3560' }
-      : { bg: '#F1F1EF', water: '#D8E0E8', park: '#E3E9DE', wood: '#DDE5D6', bld: '#E2E2DF', bldL: '#D4D4D1', road: '#FFFFFF', roadMajor: '#FFFFFF', roadCase: '#DCDCD8', label: '#8E8E8A', labelHalo: '#F1F1EF', rail: '#D2D2CE' };
+    // 대비를 키움: 길은 가장 밝게(다크는 가장 밝은 남색) + 진한 테두리, 건물은 한 단계 진하게 + 윤곽선, 산과 공원은 분명한 초록, 물은 파랑
+    const c = dark ? { bg: '#0B1029', water: '#0B2C63', park: '#113A39', wood: '#123F37', bld: '#2C3150', bldL: '#3A3F60', road: '#5E6BAE', roadMajor: '#7381C2', roadCase: '#050816', label: '#9AA4C8', labelHalo: '#0B1029', rail: '#3A4478' }
+      : { bg: '#E7E6E1', water: '#B3CEEA', park: '#CFE4C2', wood: '#BCD9AB', bld: '#CDCCC4', bldL: '#A6A59C', road: '#FFFFFF', roadMajor: '#FFFFFF', roadCase: '#B9B8AF', label: '#6E6E66', labelHalo: '#F2F2EE', rail: '#B5B4AC' };
     const name = ['coalesce', ['get', 'name:ko'], ['get', 'name']];
     return {
       version: 8, glyphs: CONFIG.glyphs,
@@ -136,14 +137,15 @@
       layers: [
         { id: 'bg', type: 'background', paint: { 'background-color': c.bg } },
         { id: 'park', type: 'fill', source: 'omt', 'source-layer': 'park', paint: { 'fill-color': c.park } },
-        { id: 'landcover', type: 'fill', source: 'omt', 'source-layer': 'landcover', filter: ['in', ['get', 'class'], ['literal', ['grass', 'wood']]], paint: { 'fill-color': c.wood, 'fill-opacity': .7 } },
+        { id: 'landcover', type: 'fill', source: 'omt', 'source-layer': 'landcover', filter: ['in', ['get', 'class'], ['literal', ['grass', 'wood']]], paint: { 'fill-color': ['match', ['get', 'class'], 'wood', c.wood, c.park], 'fill-opacity': 1 } },
         { id: 'landuse', type: 'fill', source: 'omt', 'source-layer': 'landuse', filter: ['in', ['get', 'class'], ['literal', ['school', 'university', 'hospital', 'stadium', 'pitch']]], paint: { 'fill-color': c.park, 'fill-opacity': .6 } },
         { id: 'water', type: 'fill', source: 'omt', 'source-layer': 'water', paint: { 'fill-color': c.water } },
         { id: 'rail', type: 'line', source: 'omt', 'source-layer': 'transportation', filter: ['==', ['get', 'class'], 'rail'], paint: { 'line-color': c.rail, 'line-width': 1.2 } },
         { id: 'road-case', type: 'line', source: 'omt', 'source-layer': 'transportation', filter: ['in', ['get', 'class'], ['literal', ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor', 'service']]], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': c.roadCase, 'line-width': ['interpolate', ['exponential', 1.5], ['zoom'], 12, 1, 15, ['match', ['get', 'class'], ['motorway', 'trunk', 'primary'], 12, ['secondary', 'tertiary'], 9, 5], 18, ['match', ['get', 'class'], ['motorway', 'trunk', 'primary'], 40, ['secondary', 'tertiary'], 30, 18]] } },
         { id: 'path', type: 'line', source: 'omt', 'source-layer': 'transportation', minzoom: 15, filter: ['==', ['get', 'class'], 'path'], paint: { 'line-color': c.road, 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 1, 18, 4], 'line-opacity': .9 } },
-        { id: 'road', type: 'line', source: 'omt', 'source-layer': 'transportation', filter: ['in', ['get', 'class'], ['literal', ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor', 'service']]], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': c.road, 'line-width': ['interpolate', ['exponential', 1.5], ['zoom'], 12, .5, 15, ['match', ['get', 'class'], ['motorway', 'trunk', 'primary'], 10, ['secondary', 'tertiary'], 7, 3.5], 18, ['match', ['get', 'class'], ['motorway', 'trunk', 'primary'], 36, ['secondary', 'tertiary'], 26, 15]] } },
-        { id: 'building', type: 'fill', source: 'omt', 'source-layer': 'building', minzoom: 14, paint: { 'fill-color': c.bld, 'fill-outline-color': c.bldL } },
+        { id: 'road', type: 'line', source: 'omt', 'source-layer': 'transportation', filter: ['in', ['get', 'class'], ['literal', ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor', 'service']]], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['match', ['get', 'class'], ['motorway', 'trunk', 'primary', 'secondary'], c.roadMajor, c.road], 'line-width': ['interpolate', ['exponential', 1.5], ['zoom'], 12, .5, 15, ['match', ['get', 'class'], ['motorway', 'trunk', 'primary'], 10, ['secondary', 'tertiary'], 7, 3.5], 18, ['match', ['get', 'class'], ['motorway', 'trunk', 'primary'], 36, ['secondary', 'tertiary'], 26, 15]] } },
+        { id: 'building', type: 'fill', source: 'omt', 'source-layer': 'building', minzoom: 14, paint: { 'fill-color': c.bld } },
+        { id: 'building-line', type: 'line', source: 'omt', 'source-layer': 'building', minzoom: 15, paint: { 'line-color': c.bldL, 'line-width': ['interpolate', ['linear'], ['zoom'], 15, .5, 18, 1.4] } },
         { id: 'road-label', type: 'symbol', source: 'omt', 'source-layer': 'transportation_name', minzoom: 15, layout: { 'symbol-placement': 'line', 'text-field': name, 'text-font': ['Noto Sans Regular'], 'text-size': 11 }, paint: { 'text-color': c.label, 'text-halo-color': c.labelHalo, 'text-halo-width': 1.5 } },
         { id: 'place-label', type: 'symbol', source: 'omt', 'source-layer': 'place', filter: ['in', ['get', 'class'], ['literal', ['suburb', 'quarter', 'neighbourhood', 'city', 'town']]], layout: { 'text-field': name, 'text-font': ['Noto Sans Regular'], 'text-size': ['match', ['get', 'class'], ['city', 'town'], 15, 12] }, paint: { 'text-color': c.label, 'text-halo-color': c.labelHalo, 'text-halo-width': 1.5 } }
       ]
@@ -1197,7 +1199,7 @@
         ${S.cases[0] ? `<button class="setrow" id="myCase"><span class="ic">${IC.doc}</span><span class="tx"><b>내 접수번호</b><small>${esc(S.cases[0].no)}</small></span></button>` : ''}
         <button class="setrow" id="devRow"><span class="ic">${IC.code}</span><span class="tx"><b>개발자 모드</b><small>${S.set.dev ? '켜짐' : '꺼짐'}</small></span><span class="switch ${S.set.dev ? 'on' : ''}"></span></button>
         ${S.set.dev ? `<button class="btn dark full" id="devOpen" style="margin-top:4px">시연 설정</button>` : ''}
-        <div class="ver">${CONFIG.name} 1.6</div>`;
+        <div class="ver">${CONFIG.name} 1.6.1</div>`;
       document.querySelectorAll('#setBody .segc').forEach(sg => sg.querySelectorAll('button').forEach(b => b.onclick = () => segSlide(sg, b, () => { S.set[sg.dataset.k] = b.dataset.v; saveSet(); applyLook(); draw(); })));
       const flip = (el, fn) => { el.classList.toggle('on'); setTimeout(fn, motionOn() ? 240 : 0); };
       $('#fsSys').onclick = e => flip(e.currentTarget, () => { S.set.fs = S.set.fs === 'system' ? 'm' : 'system'; saveSet(); applyLook(); draw(); });
