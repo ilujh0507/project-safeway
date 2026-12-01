@@ -109,13 +109,25 @@
   const mqDark = matchMedia('(prefers-color-scheme: dark)'), mqMotion = matchMedia('(prefers-reduced-motion: reduce)');
   function isDark() { return S.set.theme === 'dark' || (S.set.theme === 'system' && mqDark.matches); }
   function applyLook() {
-    const root = document.documentElement;
-    root.dataset.theme = isDark() ? 'dark' : 'light';
+    const root = document.documentElement, next = isDark() ? 'dark' : 'light';
+    // 라이트와 다크가 바뀔 때는 화면 전체를 부드럽게 페이드한다(지도 색이 다 바뀔 때까지 기다림)
+    if (root.dataset.theme && root.dataset.theme !== next && motionOn() && !themeFading) { fadeTheme(next); return; }
+    root.dataset.theme = next;
     root.dataset.motion = (S.set.motion === 'off' || (S.set.motion === 'system' && mqMotion.matches)) ? 'off' : 'on';
     const FS = { xs: .86, s: .93, m: 1, l: 1.1, xl: 1.22 };
     root.classList.toggle('fs-system', S.set.fs === 'system' && CSS.supports('font', '-apple-system-body'));
     root.style.setProperty('--fs', FS[S.set.fs] || 1);
     if (map && map.isStyleLoaded && styleTheme !== root.dataset.theme) setMapTheme();
+  }
+  let themeFading = false;
+  function mapThemeReady() { return new Promise(res => { if (!map || styleTheme === document.documentElement.dataset.theme) return res(); setMapTheme(res); setTimeout(res, 1500); }); }
+  function fadeTheme(next) {
+    const root = document.documentElement; themeFading = true;
+    const swap = () => { root.dataset.theme = next; const p = mapThemeReady(); applyLook(); return p; };
+    const done = () => { themeFading = false; if ((isDark() ? 'dark' : 'light') !== root.dataset.theme) applyLook(); };
+    if (document.startViewTransition) { try { const vt = document.startViewTransition(swap); vt.finished.then(done, done); return; } catch (e) { } }
+    const cv = document.createElement('div'); cv.className = 'theme-fade'; cv.style.background = getComputedStyle(document.body).backgroundColor; document.body.appendChild(cv);
+    requestAnimationFrame(() => { cv.classList.add('on'); setTimeout(() => swap().then(() => { cv.style.background = getComputedStyle(document.body).backgroundColor; cv.classList.remove('on'); setTimeout(() => { cv.remove(); done(); }, 320); }), 220); });
   }
   function motionOn() { return document.documentElement.dataset.motion !== 'off'; }
   mqDark.addEventListener && mqDark.addEventListener('change', applyLook);
@@ -188,6 +200,8 @@
     const f = ['all', ['in', ['get', 'subclass'], ['literal', subs]], ['has', 'name']];
     if (tiles && PLACES.seoul) f.push(['!', ['within', { type: 'Polygon', coordinates: PLACES.seoul }]]);
     if (S.selPlace && S.selPlace.id != null) f.push(['!=', ['id'], S.selPlace.id]);
+    // 검색 중에는 검색 결과만 지도에 남긴다(서울 밖 타일 시설은 숨김)
+    if (S.search && S.search.ids) { if (tiles) return ['==', 1, 0]; f.push(['in', ['id'], ['literal', S.search.ids]]); }
     return f;
   }
   function addAppLayers() {
@@ -219,10 +233,10 @@
     ['poi', 'poi-far'].forEach(l => { map.on('click', l, e => { const f = e.features[0]; openPlace(featToPlace(f)); }); map.on('mouseenter', l, () => map.getCanvas().style.cursor = 'pointer'); map.on('mouseleave', l, () => map.getCanvas().style.cursor = ''); });
     drawIncident(); drawRoute(); if (PLACES.seoul) refreshPoi();
   }
-  function setMapTheme() {
+  function setMapTheme(cb) {
     styleTheme = document.documentElement.dataset.theme;
     map.setStyle(mapStyle(styleTheme === 'dark'));
-    map.once('styledata', () => { const t = setInterval(() => { if (map.isStyleLoaded()) { clearInterval(t); addAppLayers(); } }, 60); });
+    map.once('styledata', () => { const t = setInterval(() => { if (map.isStyleLoaded()) { clearInterval(t); addAppLayers(); if (cb) map.once('idle', cb); } }, 60); });
   }
   function initMap() {
     styleTheme = document.documentElement.dataset.theme;
@@ -232,7 +246,7 @@
     const _ease = map.easeTo.bind(map); map.easeTo = (o, e) => _ease(Object.assign({ easing: spring }, o), e);
     map.on('load', addAppLayers);
     map.on('dragstart', e => { if (e.originalEvent) setCam('free'); });
-    let lmT; map.on('moveend', () => { if (S.sheet === 'list' && S.listBase === 'map' && S.cat) { clearTimeout(lmT); lmT = setTimeout(() => { if (S.sheet === 'list' && S.listBase === 'map' && S.cat) listCat(); }, 150); } });
+    let lmT; map.on('moveend', () => { if (S.sheet === 'list' && S.listBase === 'map' && S.searching && S.search) { clearTimeout(lmT); lmT = setTimeout(() => { if (S.sheet === 'list' && S.searching && S.search) listSearch(); }, 150); return; } if (S.sheet === 'list' && S.listBase === 'map' && S.cat) { clearTimeout(lmT); lmT = setTimeout(() => { if (S.sheet === 'list' && S.listBase === 'map' && S.cat) listCat(); }, 150); } });
     map.on('rotate', () => { const b = map.getBearing(); $('#btnCompass').hidden = Math.abs(b) < 2 && S.cam !== 'heading'; $('#btnCompass svg').style.transform = 'rotate(' + (-b) + 'deg)'; });
     map.on('click', e => { const hit = map.queryRenderedFeatures(e.point, { layers: ['poi'] }); if (!hit.length && S.sheet === 'place') closeSheet(); });
     longPress();
@@ -495,7 +509,7 @@
     const g = f.geometry; let c = g.type === 'Point' ? g.coordinates : (g.coordinates[0] && g.coordinates[0][0]);
     if (!c || !cat) return null;
     const name = p['name:ko'] || p.name; if (!name) return null;
-    return { key: cat + name + c[0].toFixed(4), id: f.id, cat, name, c: c.slice(0, 2), sub, tel: p.tel || null, kind: p.kind || null };
+    return { key: cat + name + c[0].toFixed(4), id: f.id, cat, name, c: c.slice(0, 2), sub, tel: p.tel || null, kind: p.kind || null, a: p.a || null };
   }
   async function osrm(a, b, via) {
     const pts = [a].concat(via || [], [b]).map(p => p[0].toFixed(6) + ',' + p[1].toFixed(6)).join(';');
@@ -762,43 +776,79 @@
   $('#sqX').onclick = e => { e.stopPropagation(); $('#sq').value = ''; $('#sqX').hidden = true; $('#sq').focus(); };
   $('#sq').oninput = () => { $('#sqX').hidden = !$('#sq').value; };
   $('#srForm').onsubmit = e => { e.preventDefault(); const q = $('#sq').value.trim(); if (!q) return; $('#sq').blur(); runSearch(q); };
+  // 검색 결과는 세 가지만: 이름에 검색어가 있는 곳, 주소에 검색어가 있는 곳, 검색어가 가리키는 장소(예: 홍대 → 홍익대학교)에서 걸어서 5분(400m) 안
+  const NEAR_WALK = 400, ME_R = 2000;
+  const CAT_WORDS = { shelter: ['대피소', '대피장소', '옥외대피', '대피'], fire: ['소방서', '119', '안전센터'], hospital: ['병원', '의원', '응급실', '보건소'], pharmacy: ['약국'] };
+  function bboxDist(c, bb) { // 점에서 사각형까지 거리(안이면 0)
+    const x = Math.min(Math.max(c[0], bb[0]), bb[2]), y = Math.min(Math.max(c[1], bb[1]), bb[3]); return dist(c, [x, y]);
+  }
   async function runSearch(q) {
-    const ql = q.replace(/\s+/g, '');
-    const area = (PLACES.labels || []).filter(l => l.n.includes(ql)).sort((a, b) => (a.n === ql ? 0 : 1) - (b.n === ql ? 0 : 1) || a.l - b.l || a.n.length - b.n.length)[0];
+    const ql = q.replace(/\s+/g, ''); const has = s => !!s && s.replace(/\s+/g, '').includes(ql);
+    const area = (PLACES.labels || []).filter(l => l.n.includes(ql) || (ql.length >= 2 && l.n.startsWith(ql))).sort((a, b) => (a.n === ql ? 0 : 1) - (b.n === ql ? 0 : 1) || a.l - b.l || a.n.length - b.n.length)[0];
     const me = S.pos ? S.pos.c : map.getCenter().toArray();
-    const named = area ? [] : PLACES.list.filter(p => p.name.replace(/\s+/g, '').includes(ql)).sort((a, b) => dist(me, a.c) - dist(me, b.c)).slice(0, 8);
-    let target = null;
-    if (area) target = { name: area.n, c: area.c, z: area.l === 6 ? 14 : 15.5 };
-    else if (named.length) target = { name: q, c: named[0].c, z: 15.5 };
-    else if (navigator.onLine) {
-      toast('찾고 있어요');
-      try { const j = await fetchJSON(`${CONFIG.nominatim}/search?format=json&q=${encodeURIComponent(q)}&countrycodes=kr&accept-language=ko&limit=1&viewbox=126.76,37.70,127.19,37.42`, null, 7000); if (j && j[0]) target = { name: j[0].name || q, c: [+j[0].lon, +j[0].lat], z: 16 }; } catch (e) { }
+    const catWord = Object.keys(CAT_WORDS).find(k => CAT_WORDS[k].includes(ql));
+    const res = new Map(); const add = (p, why) => { if (!res.has(p.key)) res.set(p.key, Object.assign({}, p, { why })); };
+    let target = null, anchor = null;
+    if (catWord) PLACES.list.filter(p => p.cat === catWord).forEach(p => add(p, 'cat'));
+    else {
+      PLACES.list.forEach(p => { if (has(p.name)) add(p, 'name'); else if (has(p.a)) add(p, 'addr'); });
+      if (!area && navigator.onLine) { // 랜드마크(홍대, 코엑스 등)는 지도 검색으로 위치를 찾는다
+        if (!res.size) toast('찾고 있어요');
+        try {
+          const j = await fetchJSON(`${CONFIG.nominatim}/search?format=json&q=${encodeURIComponent(q)}&countrycodes=kr&accept-language=ko&limit=1&viewbox=126.76,37.70,127.19,37.42&bounded=1`, null, 7000);
+          if (j && j[0]) { const r = j[0], bb = (r.boundingbox || []).map(Number); anchor = { name: r.name || q, c: [+r.lon, +r.lat], bb: bb.length === 4 ? [bb[2], bb[0], bb[3], bb[1]] : null }; }
+        } catch (e) { }
+      }
+      if (anchor) {
+        const big = anchor.bb && dist([anchor.bb[0], anchor.bb[1]], [anchor.bb[2], anchor.bb[3]]) > 1500;
+        PLACES.list.forEach(p => { const d = anchor.bb ? bboxDist(p.c, anchor.bb) : dist(p.c, anchor.c); if (big ? d === 0 : d <= NEAR_WALK) add(p, 'near'); });
+      }
     }
     if (!S.searching) return;
-    if (!target) { toast('찾는 곳이 없어요. 동 이름으로 검색해 보세요'); return; }
-    const cats = named.length ? [...new Set(named.map(p => p.cat))] : ['shelter'];
-    S.search = { q, target, named, cats: S.searchCats || cats }; S.searchCats = S.search.cats; S.listBase = 'map';
-    map.jumpTo({ center: target.c, zoom: target.z }); refreshPoi(); setTimeout(listSearch, 250);
+    const list = [...res.values()];
+    if (area) target = { name: area.n, c: area.c, z: area.l === 6 ? 14 : 15.5, area: true };
+    else if (anchor) target = { name: q, c: anchor.c, z: 16 };
+    else if (list.length) { const n = list.reduce((a, b) => dist(me, a.c) <= dist(me, b.c) ? a : b); target = { name: q, c: n.c, z: catWord ? 15 : 16 }; }
+    if (!target) { toast('찾는 곳이 없어요. 동 이름이나 주소로 검색해 보세요'); return; }
+    const present = CAT_ORDER.filter(k => list.some(p => p.cat === k));
+    const cats = area ? (present.includes('shelter') ? ['shelter'] : present.slice(0, 1)) : present;
+    S.search = { q, target, res: list, cats, ids: list.map(p => p.id).filter(x => x != null) }; S.searchCats = cats; S.listBase = 'map';
+    if (!area && !catWord) { // 검색한 곳 주변 결과가 화면 위쪽에 다 보이도록 맞춘다
+      const pts = list.map(p => p.c).filter(c => dist(c, target.c) <= 1000).concat([target.c]);
+      if (pts.length > 1) target.bb = [Math.min(...pts.map(c => c[0])), Math.min(...pts.map(c => c[1])), Math.max(...pts.map(c => c[0])), Math.max(...pts.map(c => c[1]))];
+    }
+    S.search.target = target; goView(target); refreshPoi(); setTimeout(listSearch, 250);
   }
+  function goView(t) {
+    if (!t.bb) { map.jumpTo({ center: t.c, zoom: t.z }); return; }
+    const H = $('#app').clientHeight; const cam = map.cameraForBounds([[t.bb[0], t.bb[1]], [t.bb[2], t.bb[3]]], { padding: { top: 90, bottom: Math.round(H * 0.5) + 16, left: 36, right: 36 }, maxZoom: 16.5 });
+    if (cam) map.jumpTo(Object.assign(cam, { zoom: Math.max(13, cam.zoom), bearing: map.getBearing() })); else map.jumpTo({ center: t.c, zoom: t.z });
+  }
+  function ro(w) { const c = (w || '').trim().slice(-1).charCodeAt(0) - 0xAC00; if (c < 0 || c > 11171) return '로'; const j = c % 28; return j === 0 || j === 8 ? '로' : '으로'; }
+  function goSearchTarget() { S.listBase = 'map'; goView(S.search.target); listSearch(); }
   function listSearch() {
     if (!S.searching || !S.search) return;
     const sr = S.search, cats = S.searchCats || [];
     const useMe = S.listBase === 'me' && S.pos;
     const ctr = useMe ? S.pos.c : map.getCenter().toArray();
-    let all = [];
-    const named = sr.named.filter(p => cats.includes(p.cat));
-    const seen = new Set(named.map(p => p.key));
-    let near = placesAround(ctr, 3000).filter(p => cats.includes(p.cat) && !seen.has(p.key));
-    if (!useMe) { const bb = map.getBounds(); near = near.filter(p => bb.contains(p.c)); }
-    all = named.map(p => Object.assign({}, p, { d: dist(ctr, p.c), hit: true })).concat(near.slice(0, 20));
+    let all = sr.res.filter(p => cats.includes(p.cat)).map(p => Object.assign(p, { d: dist(ctr, p.c) }));
+    if (useMe) all = all.filter(p => p.d <= ME_R); else { const bb = map.getBounds(); all = all.filter(p => bb.contains(p.c)); }
+    all.sort((a, b) => a.d - b.d); const more = all.length > 30; all = all.slice(0, 30);
     const g = S.inc && S.inc.status !== 'out' ? incGeo(S.inc) : null;
-    const body = `<div class="list-head"><h4>${esc(sr.target.name)} ${sr.named.length ? '검색 결과' : '주변'}</h4><div class="basis" id="basis"><button data-b="me" class="${S.listBase === 'me' ? 'on' : ''}">내 위치 기준</button><button data-b="map" class="${S.listBase === 'map' ? 'on' : ''}">현재 지도 기준</button></div></div>
+    const qn = esc(sr.target.name), anyCat = sr.res.some(p => cats.includes(p.cat));
+    const why = p => p.why === 'near' ? qn + ' 근처' : p.why === 'addr' ? esc(p.a.replace(/^\S+구\s/, '')) : '';
+    let empty = '';
+    if (!cats.length) empty = '';
+    else if (!anyCat) empty = `<div class="note">${IC.info}<span>‘${esc(sr.q)}’ 검색 결과에는 고른 시설이 없어요. 다른 시설을 골라 보세요.</span></div>`;
+    else { const to = qn + ro(sr.target.name); empty = `<div class="note sr-empty">${IC.info}<span>${useMe ? `내 주변 2km 안에는 ‘${esc(sr.q)}’ 검색 결과가 없어요. ${to} 떠나 볼까요?` : `지금 지도에는 ‘${esc(sr.q)}’ 검색 결과가 없어요. 지도 여행은 잠깐 멈추고 ${to} 돌아가 볼까요?`}</span></div><button class="btn line sr-go" id="srGo">${to} 이동</button>`; }
+    const body = `<div class="list-head"><h4>${esc(sr.q)} 검색 결과</h4><div class="basis" id="basis"><button data-b="me" class="${S.listBase === 'me' ? 'on' : ''}">내 위치 기준</button><button data-b="map" class="${S.listBase === 'map' ? 'on' : ''}">현재 지도 기준</button></div></div>
       <div class="cat-pick" id="catPick">${CAT_ORDER.map(k => `<button data-k="${k}" class="${cats.includes(k) ? 'on' : ''}"><i class="dot ${k}"></i>${CATS[k].label}</button>`).join('')}</div>
-      <div class="muted list-sub">${cats.length ? (useMe ? '내 위치에서 가까운 순' : '지금 화면 안, 가운데에서 가까운 순') : '보고 싶은 시설을 골라 주세요'}</div>
-      <div class="list">${all.length ? all.map((p, i) => `<button class="row" data-i="${i}"><span class="ic" style="background:${CATS[p.cat].bg || CATS[p.cat].color}">${glyphSvg(p.cat)}</span><span class="tx"><b>${esc(p.name)}</b><small>${CATS[p.cat].label}${p.kind ? ' ' + esc(p.kind) : ''}${g && dist(p.c, g.c) <= g.cautionR ? '<i class="sep"></i>통제 구역 안' : ''}${S.pos ? '<i class="sep"></i>도보 ' + fmtMin(dist(S.pos.c, p.c)) : ''}</small></span><span class="rt">${fmtDist(S.pos ? dist(S.pos.c, p.c) : p.d)}</span></button>`).join('') : (cats.length ? '<div class="note">' + IC.info + '<span>이 화면 안에는 없어요. 지도를 움직이거나 축소해 보세요.</span></div>' : '')}</div>`;
+      <div class="muted list-sub">${cats.length ? (useMe ? `내 위치 2km 안, 가까운 순` : (S.listBase === 'me' ? '위치를 찾지 못해 지도 가운데에서 가까운 순' : '지금 화면 안, 가운데에서 가까운 순')) + (more ? '으로 30곳까지' : '') : '보고 싶은 시설을 골라 주세요'}</div>
+      <div class="list">${all.length ? all.map((p, i) => `<button class="row sr-row" data-i="${i}"><span class="ic" style="background:${CATS[p.cat].bg || CATS[p.cat].color}">${glyphSvg(p.cat)}</span><span class="tx"><b>${esc(p.name)}</b><small>${[g && dist(p.c, g.c) <= g.cautionR ? '통제 구역 안' : '', S.pos ? '도보 ' + fmtMin(dist(S.pos.c, p.c)) : '', why(p) || CATS[p.cat].label + (p.kind ? ' ' + esc(p.kind) : '')].filter(Boolean).join('<i class="sep"></i>')}</small></span><span class="rt">${fmtDist(S.pos ? dist(S.pos.c, p.c) : p.d)}</span></button>`).join('') : empty}</div>`;
     if (S.sheet === 'list') { $('#sheetBody').innerHTML = '<div class="sh-in">' + body + '</div>'; sheetTo(SH.state || 'half'); } else openSheet('list', body);
     document.querySelectorAll('#basis button').forEach(b => b.onclick = () => { S.listBase = b.dataset.b; listSearch(); });
     document.querySelectorAll('#catPick button').forEach(b => b.onclick = () => { const k = b.dataset.k; const cs = S.searchCats || []; S.searchCats = cs.includes(k) ? cs.filter(x => x !== k) : CAT_ORDER.filter(x => x === k || cs.includes(x)); S.search.cats = S.searchCats; refreshPoi(); listSearch(); });
+    const go = $('#srGo'); if (go) go.onclick = goSearchTarget;
     document.querySelectorAll('#sheetBody .row').forEach(b => b.onclick = () => { const p = all[+b.dataset.i]; map.jumpTo({ zoom: Math.max(map.getZoom(), 16.5) }); openPlace(p); });
   }
   function listCat() {
@@ -1274,7 +1324,7 @@
         ${S.cases[0] ? `<button class="setrow" id="myCase"><span class="ic">${IC.doc}</span><span class="tx"><b>내 접수번호</b><small>${esc(S.cases[0].no)}</small></span></button>` : ''}
         <button class="setrow" id="devRow"><span class="ic">${IC.code}</span><span class="tx"><b>개발자 모드</b><small>${S.set.dev ? '켜짐' : '꺼짐'}</small></span><span class="switch ${S.set.dev ? 'on' : ''}"></span></button>
         ${S.set.dev ? `<button class="btn dark full" id="devOpen" style="margin-top:4px">시연 설정</button>` : ''}
-        <div class="ver">${CONFIG.name} 1.8</div>`;
+        <div class="ver">${CONFIG.name} 1.9</div>`;
       document.querySelectorAll('#setBody .segc').forEach(sg => sg.querySelectorAll('button').forEach(b => b.onclick = () => segSlide(sg, b, () => { S.set[sg.dataset.k] = b.dataset.v; saveSet(); applyLook(); draw(); })));
       const flip = (el, fn) => { el.classList.toggle('on'); setTimeout(fn, motionOn() ? 240 : 0); };
       $('#fsSys').onclick = e => flip(e.currentTarget, () => { S.set.fs = S.set.fs === 'system' ? 'm' : 'system'; saveSet(); applyLook(); draw(); });

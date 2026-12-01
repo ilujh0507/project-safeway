@@ -718,3 +718,12 @@ body.searching #chips > *{ pointer-events:none; }
 .chips{ gap:6px; }
 .chips .chip{ gap:.32rem; font-size:.84rem; letter-spacing:-0.03em; white-space:nowrap; overflow:hidden; }
 .chips .chip .dot{ width:.5rem; height:.5rem; flex:none; }
+/* 1.9 검색 결과가 없을 때 */
+.sr-empty{ margin:4px 0 10px; }
+.sr-go{ width:100%; height:3rem; font-size:.95rem; margin-bottom:4px; }
+/* 1.9 라이트와 다크 전환 페이드 */
+::view-transition-old(root), ::view-transition-new(root){ animation-duration:.38s; animation-timing-function:ease; }
+.theme-fade{ position:fixed; inset:0; z-index:9999; opacity:0; pointer-events:none; transition:opacity .22s ease; }
+.theme-fade.on{ opacity:1; }
+.sr-row .tx{ min-width:0; }
+.sr-row .tx small{ display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
