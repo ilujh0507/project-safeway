@@ -727,3 +727,11 @@ body.searching #chips > *{ pointer-events:none; }
 .theme-fade.on{ opacity:1; }
 .sr-row .tx{ min-width:0; }
 .sr-row .tx small{ display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+/* 1.9.2 첫 신청 버튼을 더 크게 */
+.cta.big{ padding:28px 18px 28px 24px; }
+.cta.big b{ font-size:1.45rem; margin-bottom:4px; }
+.cta.big small{ font-size:.9rem; }
+.cta.big .go{ width:3rem; height:3rem; }
+/* 1.9.2 위 4개 버튼: 전체 폭은 그대로, 글자 양에 따라 너비가 달라짐 */
+.chips{ display:flex; }
+.chips .chip{ flex:1 1 auto; padding:0 .55rem; }

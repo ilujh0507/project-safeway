@@ -1099,16 +1099,16 @@
         <div class="prog"><i style="width:${(si + 1) / STEPS.length * 100}%"></i></div><div class="pl"><span>${esc(cur.no)}</span><span>${todo ? esc(todo) : '진행 상황 보기'}</span></div></div>`;
       if (todo) h += `<button class="cta" id="c-todo"><span><b>${esc(todo)}</b><small>지금 해 주시면 바로 다음 단계로 넘어가요</small></span><span class="go">${IC.arrow}</span></button>`;
     } else {
-      h += `<button class="cta" id="c-new"><span><b>지원 신청하기</b><small>걱정되는 것만 고르면 돼요</small></span><span class="go">${IC.arrow}</span></button>`;
+      h += `<button class="cta big" id="c-new"><span><b>지원 신청하기</b><small>걱정되는 것만 고르면 돼요</small></span><span class="go">${IC.arrow}</span></button>`;
     }
-    h += `<div class="grid2" style="margin-top:10px"><button class="minicard" id="c-new2"><div class="n">${IC.pen}</div><b>새로 신청</b><div class="l">다른 걱정이 생겼다면</div></button><button class="minicard dark ${S.cases.length ? '' : 'off'}" id="c-docs"><div class="n">${IC.doc}</div><b>서류 제출</b><div class="l">필요한 서류 올리기</div></button></div>`;
+    h += `<div class="grid2" style="margin-top:10px"><button class="minicard ${S.cases.length ? '' : 'dark off'}" id="c-new2"><div class="n">${IC.pen}</div><b>새로 신청</b><div class="l">다른 걱정이 생겼다면</div></button><button class="minicard dark ${S.cases.length ? '' : 'off'}" id="c-docs"><div class="n">${IC.doc}</div><b>서류 제출</b><div class="l">필요한 서류 올리기</div></button></div>`;
     h += `<div class="sec">내 신청 <span class="muted" style="font-size:.8rem">${S.cases.length}건</span></div>`;
     h += S.cases.length ? S.cases.map((c, i) => `<button class="case" data-i="${i}"><div class="k">${STEPS[stepIndex(c)]}${c.state === 'more' ? '<i class="sep"></i>서류 보완' : ''}${c.state === 'closed' ? '<i class="sep"></i>안내 마침' : ''}</div><div class="t"><span>${esc(c.place)}</span><span>${esc(c.no.slice(-4))}</span></div><div class="s">${esc(c.worries.map(w => WORRY.find(x => x.k === w).t).join(', '))}<i class="sep"></i>${ymd(c.created)}</div></button>`).join('') : `<div class="note">${IC.info}<span>아직 신청한 내역이 없어요.</span></div>`;
     h += `<div class="sec">도움이 되는 곳</div>
       <a class="setrow" href="tel:119" style="text-decoration:none;color:inherit"><span class="ic">${IC.phone}</span><span class="tx"><b>119</b><small>다쳤거나 연기를 마셨다면</small></span></a>
       <button class="setrow" id="c-logout"><span class="ic">${IC.exit}</span><span class="tx"><b>로그아웃</b><small>${esc(S.auth.method)}로 인증됨</small></span></button>`;
     el.innerHTML = h;
-    const nw = () => applyFlow(); if ($('#c-new')) $('#c-new').onclick = nw; $('#c-new2').onclick = nw;
+    const nw = () => applyFlow(); if ($('#c-new')) $('#c-new').onclick = nw; $('#c-new2').onclick = () => { if (S.cases.length) nw(); else toast('위의 지원 신청하기로 먼저 시작해 주세요', { bottom: true }); };
     $('#c-docs').onclick = () => { if (cur) docsLayer(cur); else toast('지원을 먼저 신청해 주세요', { bottom: true }); };
     if ($('#c-cur')) $('#c-cur').onclick = () => statusLayer(cur);
     if ($('#c-todo')) $('#c-todo').onclick = () => doTodo(cur);
@@ -1324,7 +1324,7 @@
         ${S.cases[0] ? `<button class="setrow" id="myCase"><span class="ic">${IC.doc}</span><span class="tx"><b>내 접수번호</b><small>${esc(S.cases[0].no)}</small></span></button>` : ''}
         <button class="setrow" id="devRow"><span class="ic">${IC.code}</span><span class="tx"><b>개발자 모드</b><small>${S.set.dev ? '켜짐' : '꺼짐'}</small></span><span class="switch ${S.set.dev ? 'on' : ''}"></span></button>
         ${S.set.dev ? `<button class="btn dark full" id="devOpen" style="margin-top:4px">시연 설정</button>` : ''}
-        <div class="ver">${CONFIG.name} 1.9.1</div>`;
+        <div class="ver">${CONFIG.name} 1.9.2</div>`;
       document.querySelectorAll('#setBody .segc').forEach(sg => sg.querySelectorAll('button').forEach(b => b.onclick = () => segSlide(sg, b, () => { S.set[sg.dataset.k] = b.dataset.v; saveSet(); applyLook(); draw(); })));
       const flip = (el, fn) => { el.classList.toggle('on'); setTimeout(fn, motionOn() ? 240 : 0); };
       $('#fsSys').onclick = e => flip(e.currentTarget, () => { S.set.fs = S.set.fs === 'system' ? 'm' : 'system'; saveSet(); applyLook(); draw(); });
