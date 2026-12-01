@@ -127,9 +127,9 @@
   /* ================= 지도 ================= */
   let map, styleTheme = null, meMarker, fireMarker, boundaryMarker, destMarker;
   function mapStyle(dark) {
-    // 대비를 키움: 길은 가장 밝게(다크는 가장 밝은 남색) + 진한 테두리, 건물은 한 단계 진하게 + 윤곽선, 산과 공원은 분명한 초록, 물은 파랑
-    const c = dark ? { bg: '#0B1029', water: '#0B2C63', park: '#113A39', wood: '#123F37', bld: '#2C3150', bldL: '#3A3F60', road: '#5E6BAE', roadMajor: '#7381C2', roadCase: '#050816', label: '#9AA4C8', labelHalo: '#0B1029', rail: '#3A4478' }
-      : { bg: '#E7E6E1', water: '#B3CEEA', park: '#CFE4C2', wood: '#BCD9AB', bld: '#CDCCC4', bldL: '#A6A59C', road: '#FFFFFF', roadMajor: '#FFFFFF', roadCase: '#B9B8AF', label: '#6E6E66', labelHalo: '#F2F2EE', rail: '#B5B4AC' };
+    // 평면 지도: 밝은 바탕 위에 길은 흰 띠(다크는 밝은 남색), 건물은 한 톤 진한 덩어리, 산과 공원은 선명한 초록, 물은 하늘색
+    const c = dark ? { bg: '#11172F', water: '#163A6E', park: '#1B3D34', wood: '#1E4636', bld: '#222A4B', bldL: '#2B345A', road: '#3C4879', roadMajor: '#4E5C96', roadCase: '#0B1024', label: '#A3ACCB', labelHalo: '#11172F', labelStrong: '#D5DAEC', rail: '#33406E', admin: '#4A5788' }
+      : { bg: '#EFEDE8', water: '#A9D1F4', park: '#C7E3AA', wood: '#B5D896', bld: '#DCD9D1', bldL: '#CDC9C0', road: '#FFFFFF', roadMajor: '#FFFFFF', roadCase: '#DAD6CE', label: '#6E6C66', labelHalo: '#F7F6F2', labelStrong: '#3C3B37', rail: '#C9C5BC', admin: '#B9B3A8' };
     const name = ['coalesce', ['get', 'name:ko'], ['get', 'name']];
     return {
       version: 8, glyphs: CONFIG.glyphs,
@@ -141,13 +141,14 @@
         { id: 'landuse', type: 'fill', source: 'omt', 'source-layer': 'landuse', filter: ['in', ['get', 'class'], ['literal', ['school', 'university', 'hospital', 'stadium', 'pitch']]], paint: { 'fill-color': c.park, 'fill-opacity': .6 } },
         { id: 'water', type: 'fill', source: 'omt', 'source-layer': 'water', paint: { 'fill-color': c.water } },
         { id: 'rail', type: 'line', source: 'omt', 'source-layer': 'transportation', filter: ['==', ['get', 'class'], 'rail'], paint: { 'line-color': c.rail, 'line-width': 1.2 } },
-        { id: 'road-case', type: 'line', source: 'omt', 'source-layer': 'transportation', filter: ['in', ['get', 'class'], ['literal', ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor', 'service']]], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': c.roadCase, 'line-width': ['interpolate', ['exponential', 1.5], ['zoom'], 12, 1, 15, ['match', ['get', 'class'], ['motorway', 'trunk', 'primary'], 12, ['secondary', 'tertiary'], 9, 5], 18, ['match', ['get', 'class'], ['motorway', 'trunk', 'primary'], 40, ['secondary', 'tertiary'], 30, 18]] } },
+        { id: 'road-case', type: 'line', source: 'omt', 'source-layer': 'transportation', filter: ['in', ['get', 'class'], ['literal', ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor', 'service']]], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': c.roadCase, 'line-width': ['interpolate', ['exponential', 1.5], ['zoom'], 12, 1, 15, ['match', ['get', 'class'], ['motorway', 'trunk', 'primary'], 12, ['secondary', 'tertiary'], 8.6, 5.6], 18, ['match', ['get', 'class'], ['motorway', 'trunk', 'primary'], 41, ['secondary', 'tertiary'], 31, 21]] } },
         { id: 'path', type: 'line', source: 'omt', 'source-layer': 'transportation', minzoom: 15, filter: ['==', ['get', 'class'], 'path'], paint: { 'line-color': c.road, 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 1, 18, 4], 'line-opacity': .9 } },
-        { id: 'road', type: 'line', source: 'omt', 'source-layer': 'transportation', filter: ['in', ['get', 'class'], ['literal', ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor', 'service']]], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['match', ['get', 'class'], ['motorway', 'trunk', 'primary', 'secondary'], c.roadMajor, c.road], 'line-width': ['interpolate', ['exponential', 1.5], ['zoom'], 12, .5, 15, ['match', ['get', 'class'], ['motorway', 'trunk', 'primary'], 10, ['secondary', 'tertiary'], 7, 3.5], 18, ['match', ['get', 'class'], ['motorway', 'trunk', 'primary'], 36, ['secondary', 'tertiary'], 26, 15]] } },
+        { id: 'road', type: 'line', source: 'omt', 'source-layer': 'transportation', filter: ['in', ['get', 'class'], ['literal', ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor', 'service']]], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['match', ['get', 'class'], ['motorway', 'trunk', 'primary', 'secondary'], c.roadMajor, c.road], 'line-width': ['interpolate', ['exponential', 1.5], ['zoom'], 12, .7, 15, ['match', ['get', 'class'], ['motorway', 'trunk', 'primary'], 10, ['secondary', 'tertiary'], 7, 4.5], 18, ['match', ['get', 'class'], ['motorway', 'trunk', 'primary'], 38, ['secondary', 'tertiary'], 28, 19]] } },
         { id: 'building', type: 'fill', source: 'omt', 'source-layer': 'building', minzoom: 14, paint: { 'fill-color': c.bld } },
-        { id: 'building-line', type: 'line', source: 'omt', 'source-layer': 'building', minzoom: 15, paint: { 'line-color': c.bldL, 'line-width': ['interpolate', ['linear'], ['zoom'], 15, .5, 18, 1.4] } },
+        { id: 'building-line', type: 'line', source: 'omt', 'source-layer': 'building', minzoom: 15.5, paint: { 'line-color': c.bldL, 'line-width': ['interpolate', ['linear'], ['zoom'], 15.5, .4, 18, 1] } },
+        { id: 'admin', type: 'line', source: 'omt', 'source-layer': 'boundary', minzoom: 9, maxzoom: 15, filter: ['all', ['in', ['get', 'admin_level'], ['literal', [4, 6, 7]]], ['!=', ['get', 'maritime'], 1]], paint: { 'line-color': c.admin, 'line-width': ['match', ['get', 'admin_level'], 4, 1.6, 1], 'line-dasharray': [3, 2], 'line-opacity': .8 } },
         { id: 'road-label', type: 'symbol', source: 'omt', 'source-layer': 'transportation_name', minzoom: 15, layout: { 'symbol-placement': 'line', 'text-field': name, 'text-font': ['Noto Sans Regular'], 'text-size': 11 }, paint: { 'text-color': c.label, 'text-halo-color': c.labelHalo, 'text-halo-width': 1.5 } },
-        { id: 'place-label', type: 'symbol', source: 'omt', 'source-layer': 'place', filter: ['in', ['get', 'class'], ['literal', ['suburb', 'quarter', 'neighbourhood', 'city', 'town']]], layout: { 'text-field': name, 'text-font': ['Noto Sans Regular'], 'text-size': ['match', ['get', 'class'], ['city', 'town'], 15, 12] }, paint: { 'text-color': c.label, 'text-halo-color': c.labelHalo, 'text-halo-width': 1.5 } }
+        { id: 'place-label', type: 'symbol', source: 'omt', 'source-layer': 'place', filter: ['in', ['get', 'class'], ['literal', ['city', 'town', 'borough', 'suburb', 'quarter', 'neighbourhood', 'village']]], layout: { 'text-field': name, 'text-font': ['match', ['get', 'class'], ['city', 'borough', 'town'], ['literal', ['Noto Sans Bold']], ['literal', ['Noto Sans Regular']]], 'text-size': ['match', ['get', 'class'], 'city', 16, ['borough', 'town'], 14, 12], 'text-letter-spacing': -0.02, 'symbol-sort-key': ['match', ['get', 'class'], 'city', 0, ['borough', 'town'], 1, 2] }, paint: { 'text-color': ['match', ['get', 'class'], ['city', 'borough', 'town'], c.labelStrong, c.label], 'text-halo-color': c.labelHalo, 'text-halo-width': 1.8 } }
       ]
     };
   }
@@ -171,14 +172,16 @@
   function catExpr() { const m = ['match', ['get', 'subclass']]; Object.entries(SUBCLASS).forEach(([k, arr]) => { m.push(arr, k); }); m.push('none'); return m; }
   // 서울 시설 목록(축소했을 때 표시용). 서울 밖은 확대했을 때 지도 타일에서 바로 보여요.
   const PLACES = { fc: { type: 'FeatureCollection', features: [] }, list: [], seoul: null };
-  fetch('places-seoul.json').then(r => r.json()).then(j => { PLACES.seoul = j.seoul || null; delete j.seoul; PLACES.fc = j; PLACES.list = j.features.map(featToPlace).filter(Boolean); if (map && map.getSource('places')) { map.getSource('places').setData(j); refreshPoi(); } }).catch(() => { });
+  fetch('places-seoul.json').then(r => r.json()).then(j => { PLACES.seoul = j.seoul || null; PLACES.labels = j.labels || []; delete j.seoul; delete j.labels; PLACES.fc = j; PLACES.list = j.features.map(featToPlace).filter(Boolean); if (map && map.getSource('places')) { map.getSource('places').setData(j); if (map.getSource('adm')) map.getSource('adm').setData(admFC()); refreshPoi(); } }).catch(() => { });
   // 서울 안은 정부 자료(심평원 병원·약국, 서울시 지진 옥외대피장소)만 쓰고, 지도 타일의 시설은 서울 밖에서만
+  function admFC() { return { type: 'FeatureCollection', features: (PLACES.labels || []).map(l => ({ type: 'Feature', properties: { n: l.n, l: l.l }, geometry: { type: 'Point', coordinates: l.c } })) }; }
   function inSeoul(c) { return !!(PLACES.seoul && inRing(c, PLACES.seoul[0])); }
   function farMin() { return S.cat ? 10.5 : 12.5; }
   function refreshPoi() {
     ['poi', 'poi-far'].forEach(l => { if (!map.getLayer(l)) return; map.setFilter(l, poiFilter(l === 'poi')); map.setLayoutProperty(l, 'icon-allow-overlap', !!S.cat); });
     if (map.getLayer('poi-far')) map.setLayerZoomRange('poi-far', farMin(), 24);
     if (map.getLayer('poi')) map.setFilter('poi', poiFilter(true));
+    if (map.getLayer('place-label') && PLACES.seoul) map.setFilter('place-label', ['all', ['in', ['get', 'class'], ['literal', ['city', 'town', 'borough', 'suburb', 'quarter', 'neighbourhood', 'village']]], ['any', ['==', ['get', 'class'], 'city'], ['!', ['within', { type: 'Polygon', coordinates: PLACES.seoul }]]]]);
   }
   function poiFilter(tiles) {
     const subs = S.cat ? SUBCLASS[S.cat] : [].concat(...Object.values(SUBCLASS));
@@ -205,10 +208,16 @@
     const symLayout = (sizeStops) => ({ 'icon-image': ['concat', 'cat-', catExpr()], 'icon-size': ['interpolate', ['linear'], ['zoom']].concat(sizeStops), 'icon-allow-overlap': !!S.cat, 'icon-padding': 0, 'text-field': ['step', ['zoom'], '', 13, ['coalesce', ['get', 'name:ko'], ['get', 'name']]], 'text-font': ['Noto Sans Regular'], 'text-size': 11.5, 'text-letter-spacing': -0.02, 'text-offset': [0, 1.45], 'text-anchor': 'top', 'text-optional': true, 'symbol-sort-key': ['match', ['get', 'subclass'], 'fire_station', 0, 'shelter', 1, 'hospital', ['case', ['>=', ['coalesce', ['get', 'rank'], 0], 3], 4, 2], 'park', 2, 'school', 2, 3] });
     const symPaint = { 'text-color': dark ? '#C9CCD8' : '#3A3A3A', 'text-halo-color': dark ? '#0E1430' : '#fff', 'text-halo-width': 1.6 };
     if (!map.getSource('places')) map.addSource('places', { type: 'geojson', data: PLACES.fc });
+    // 서울 구·동 이름(지도 타일에는 확대해야만 나와서 미리 넣어 둠)
+    if (!map.getSource('adm')) map.addSource('adm', { type: 'geojson', data: admFC() });
     map.addLayer({ id: 'poi-far', type: 'symbol', source: 'places', minzoom: farMin(), maxzoom: 24, filter: poiFilter(), layout: symLayout([10, .4, 12, .5, 14, .66, 16, .86]), paint: symPaint });
     map.addLayer({ id: 'poi', type: 'symbol', source: 'omt', 'source-layer': 'poi', minzoom: 14, filter: poiFilter(true), layout: symLayout([14, .66, 16, .86]), paint: symPaint });
+    // 구·동 이름은 시설 아이콘보다 먼저 자리를 잡게 위에 둠(시설 이름이 겹치면 시설 이름이 빠짐)
+    const lc = dark ? { s: '#D5DAEC', n: '#A3ACCB', h: '#11172F' } : { s: '#3C3B37', n: '#6E6C66', h: '#F7F6F2' };
+    map.addLayer({ id: 'adm-gu', type: 'symbol', source: 'adm', minzoom: 10, maxzoom: 14.5, filter: ['==', ['get', 'l'], 6], layout: { 'text-field': ['get', 'n'], 'text-font': ['Noto Sans Bold'], 'text-size': ['interpolate', ['linear'], ['zoom'], 10, 12, 13, 15], 'text-letter-spacing': -0.02 }, paint: { 'text-color': lc.s, 'text-halo-color': lc.h, 'text-halo-width': 1.8 } });
+    map.addLayer({ id: 'adm-dong', type: 'symbol', source: 'adm', minzoom: 12.5, maxzoom: 17, filter: ['==', ['get', 'l'], 8], layout: { 'text-field': ['get', 'n'], 'text-font': ['Noto Sans Regular'], 'text-size': 12, 'text-letter-spacing': -0.02, 'text-padding': 6 }, paint: { 'text-color': lc.n, 'text-halo-color': lc.h, 'text-halo-width': 1.8 } });
     ['poi', 'poi-far'].forEach(l => { map.on('click', l, e => { const f = e.features[0]; openPlace(featToPlace(f)); }); map.on('mouseenter', l, () => map.getCanvas().style.cursor = 'pointer'); map.on('mouseleave', l, () => map.getCanvas().style.cursor = ''); });
-    drawIncident(); drawRoute();
+    drawIncident(); drawRoute(); if (PLACES.seoul) refreshPoi();
   }
   function setMapTheme() {
     styleTheme = document.documentElement.dataset.theme;
@@ -351,7 +360,7 @@
   function renderStatus() {
     const pill = $('#statusPill'); const live = S.inc && S.inc.status !== 'out';
     const w0 = pill.offsetWidth; pill.style.width = '';
-    pill.classList.toggle('alert', !!live); pill.classList.toggle('quiet', !S.inc);
+    pill.classList.toggle('alert', !!live); pill.classList.toggle('quiet', !S.inc); document.body.classList.toggle('live', !!live); // 화재 중엔 검색창 숨김
     $('#statusTitle').textContent = live ? incText(S.inc) + ' 화재' : (S.inc ? incText(S.inc) + ' 화재 진화' : CONFIG.name);
     $('#statusSub').innerHTML = live ? esc(fireWhere(S.inc)) + '<i class="sep"></i>' + hhmm(S.inc.updated) + ' 갱신' : (S.inc ? hhmm(S.inc.updated) + ' 진화 완료<i class="sep"></i>출입 통제 중' : '주변 화재 없음');
     const w1 = pill.offsetWidth;
@@ -727,6 +736,55 @@
     if (S.cat) setTimeout(listCat, 250); else closeSheet();
   });
   S.listBase = 'me';
+  /* ================= 장소 검색 (평소에만) ================= */
+  $('#btnSearch').onclick = openSearch;
+  function showShelters(c, z) {
+    map.jumpTo({ center: c, zoom: z });
+    S.cat = 'shelter'; S.listBase = 'map';
+    document.querySelectorAll('#chips .chip').forEach(x => x.classList.toggle('on', x.dataset.cat === S.cat));
+    refreshPoi(); setTimeout(listCat, 300);
+  }
+  function openSearch() {
+    if (S.inc && S.inc.status !== 'out') return;
+    const recent = LS.get('recent', []);
+    openLayer(`<div class="lhead srch-head"><button class="back" data-close>${IC.back}</button><div class="srch-box"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="sq" type="search" enterkeyhint="search" autocomplete="off" placeholder="동네, 장소, 주소 검색"><button id="sqX" class="srch-x" hidden aria-label="지우기">${IC.close}</button></div></div><div class="lbody" id="srBody"></div>`);
+    const inp = $('#sq'), body = $('#srBody'); let seq = 0, nomT = 0;
+    const row = (ic, cls, t, sub, i) => `<button class="row sr-row" data-i="${i}"><span class="ic ${cls}">${ic}</span><span class="tx"><b>${t}</b><small>${sub}</small></span></button>`;
+    const pinIc = '<svg viewBox="0 0 24 24"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>';
+    let items = [];
+    const pick = it => {
+      const r = LS.get('recent', []).filter(x => x.t !== it.t); r.unshift({ t: it.t, sub: it.sub, c: it.c, z: it.z, place: it.place ? { cat: it.place.cat, name: it.place.name, c: it.place.c, sub: it.place.sub, tel: it.place.tel, kind: it.place.kind, key: it.place.key } : null }); LS.set('recent', r.slice(0, 6));
+      closeAllLayers(); setTab('map');
+      if (it.place) { map.jumpTo({ center: it.place.c, zoom: Math.max(map.getZoom(), 16.5) }); openPlace(it.place); }
+      else showShelters(it.c, it.z);
+    };
+    const render = (q, nom) => {
+      if (!q) {
+        items = recent.map(x => Object.assign({}, x));
+        body.innerHTML = `<div class="sr-hint"><b>어디의 대피장소를 찾을까요?</b><span>동 이름이나 장소, 주소를 입력하면 그 주변 대피장소를 보여드려요.</span></div>` + (items.length ? `<div class="sr-lbl">최근 검색</div><div class="list">${items.map((x, i) => row(x.place ? glyphSvg(x.place.cat) : pinIc, x.place ? 'sr-' + x.place.cat : 'sr-area', esc(x.t), x.sub || '', i)).join('')}</div>` : '');
+      } else {
+        const ql = q.replace(/\s+/g, '');
+        const areas = (PLACES.labels || []).filter(l => l.n.includes(ql)).sort((a, b) => a.l - b.l || a.n.length - b.n.length).slice(0, 5).map(l => ({ t: l.n, sub: (l.l === 6 ? '서울 구' : '서울 동') + '<i class="sep"></i>주변 대피장소 보기', c: l.c, z: l.l === 6 ? 14 : 15.5 }));
+        const me = S.pos ? S.pos.c : map.getCenter().toArray();
+        const pls = PLACES.list.filter(p => p.name.replace(/\s+/g, '').includes(ql)).map(p => ({ p, d: dist(me, p.c) })).sort((a, b) => (a.p.cat === 'shelter' ? 0 : 1) - (b.p.cat === 'shelter' ? 0 : 1) || a.d - b.d).slice(0, 12)
+          .map(({ p, d }) => ({ t: p.name, sub: CATS[p.cat].label + (p.kind ? ' ' + esc(p.kind) : '') + '<i class="sep"></i>' + fmtDist(d), place: p }));
+        const noms = (nom || []).map(n => ({ t: n.name || n.display_name.split(',')[0], sub: esc(n.display_name.split(',').slice(0, 3).reverse().join(' ').trim()) + '<i class="sep"></i>주변 대피장소 보기', c: [+n.lon, +n.lat], z: 16 }));
+        const seenT = new Set(areas.map(x => x.t)); const nomsU = noms.filter(x => { const k = x.t; if (seenT.has(k)) return false; seenT.add(k); return true; });
+        items = areas.concat(pls, nomsU);
+        body.innerHTML = items.length ? `<div class="list">${items.map((x, i) => row(x.place ? glyphSvg(x.place.cat) : pinIc, x.place ? 'sr-' + x.place.cat : 'sr-area', esc(x.t).replace(esc(q), '<em>' + esc(q) + '</em>'), x.sub, i)).join('')}</div>` + (nom ? '' : '<div class="sr-more">주소도 찾고 있어요</div>')
+          : (nom ? '<div class="note">' + IC.info + '<span>찾는 곳이 없어요. 동 이름이나 다른 이름으로 검색해 보세요.</span></div>' : '<div class="sr-more">찾고 있어요</div>');
+      }
+      body.querySelectorAll('.sr-row').forEach(b => b.onclick = () => { const it = items[+b.dataset.i]; if (it.place && !it.place.key) it.place.key = it.place.cat + it.place.name; pick(it); });
+    };
+    inp.oninput = () => {
+      const q = inp.value.trim(); $('#sqX').hidden = !q; const my = ++seq; render(q, q ? null : undefined); clearTimeout(nomT);
+      if (q.length < 2 || !navigator.onLine) { if (q) render(q, []); return; }
+      nomT = setTimeout(() => fetchJSON(`${CONFIG.nominatim}/search?format=json&q=${encodeURIComponent(q)}&countrycodes=kr&accept-language=ko&limit=6&viewbox=126.76,37.70,127.19,37.42`, null, 7000).then(j => { if (my === seq) render(q, j || []); }).catch(() => { if (my === seq) render(q, []); }), 600);
+    };
+    inp.onkeydown = e => { if (e.key === 'Enter') { inp.blur(); } };
+    $('#sqX').onclick = () => { inp.value = ''; inp.oninput(); inp.focus(); };
+    render(''); setTimeout(() => inp.focus(), 80);
+  }
   function listCat() {
     const useMe = S.listBase === 'me' && S.pos;
     const ctr = useMe ? S.pos.c : map.getCenter().toArray();
@@ -1199,7 +1257,7 @@
         ${S.cases[0] ? `<button class="setrow" id="myCase"><span class="ic">${IC.doc}</span><span class="tx"><b>내 접수번호</b><small>${esc(S.cases[0].no)}</small></span></button>` : ''}
         <button class="setrow" id="devRow"><span class="ic">${IC.code}</span><span class="tx"><b>개발자 모드</b><small>${S.set.dev ? '켜짐' : '꺼짐'}</small></span><span class="switch ${S.set.dev ? 'on' : ''}"></span></button>
         ${S.set.dev ? `<button class="btn dark full" id="devOpen" style="margin-top:4px">시연 설정</button>` : ''}
-        <div class="ver">${CONFIG.name} 1.6.1</div>`;
+        <div class="ver">${CONFIG.name} 1.7</div>`;
       document.querySelectorAll('#setBody .segc').forEach(sg => sg.querySelectorAll('button').forEach(b => b.onclick = () => segSlide(sg, b, () => { S.set[sg.dataset.k] = b.dataset.v; saveSet(); applyLook(); draw(); })));
       const flip = (el, fn) => { el.classList.toggle('on'); setTimeout(fn, motionOn() ? 240 : 0); };
       $('#fsSys').onclick = e => flip(e.currentTarget, () => { S.set.fs = S.set.fs === 'system' ? 'm' : 'system'; saveSet(); applyLook(); draw(); });
