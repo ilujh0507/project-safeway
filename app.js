@@ -658,7 +658,7 @@
       const sStart = project(r.coords, S.pos ? S.pos.c : r.coords[0]).along;
       S.nav.simAlong = sStart;
       if (simTimer) clearInterval(simTimer);
-      simTimer = setInterval(() => { if (!S.nav) { clearInterval(simTimer); simTimer = null; return; } S.nav.simAlong += 1.35 * (S.set.speed || 1) * .25; const p = pointAt(r.coords, Math.min(S.nav.simAlong, project(r.coords, r.coords[r.coords.length - 1]).total)); setPos(p.c, 5, p.h); }, 250);
+      simTimer = setInterval(() => { if (!S.nav) { clearInterval(simTimer); simTimer = null; return; } if (S.nav.rerouting) return; const rc = S.nav.r.coords; S.nav.simAlong += 1.35 * (S.set.speed || 1) * .25; const p = pointAt(rc, Math.min(S.nav.simAlong, project(rc, rc[rc.length - 1]).total)); setPos(p.c, 5, p.h); }, 250);
     }
     navTick();
   }
@@ -686,9 +686,26 @@
     $('#navIcon').innerHTML = IC.turn[icon] || IC.turn.straight; $('#navMain').textContent = main; $('#navSubT').innerHTML = inSafe ? '안전 구역<i class="sep"></i>' + esc(sub) : '위험 구역<i class="sep"></i>주변을 살피며 이동하세요';
     if (!n.safeSaid && inSafe) { n.safeSaid = true; say('안전 구역에 들어왔어요. 계속 이동하세요.'); toast('안전 구역에 들어왔어요'); }
     // 경로 이탈
-    if (S.set.loc !== 'sim') { if (pr.off > 40) n.offCount++; else n.offCount = 0; if (n.offCount >= 3) { n.offCount = -10; toast('경로를 다시 찾고 있어요'); bestRoute(S.pos.c, n.r.coords[n.r.coords.length - 1], n.g).then(r2 => { r2.dest = n.r.dest; n.r = r2; n.steps = (r2.steps || []).map(st => ({ st, along: project(r2.coords, st.maneuver.location).along, said: false })); n.sp = n.g ? splitAt(r2.coords, n.g) : { frac: 0, along: 0 }; drawRoute(r2, n.g); }); } }
+    if (!n.rerouting) { if (pr.off > Math.max(35, Math.min(60, (S.pos.acc || 0) + 15))) n.offCount++; else n.offCount = 0; if (n.offCount >= 3) reroute(); }
     if (n.remaining < 18) arrive();
     else if (S.sheet === 'nav') { const big = $('#sheetBody .big'); if (big) big.innerHTML = fmtMin(n.remaining) + '<small>' + fmtDist(n.remaining) + '</small>'; }
+  }
+  // 경로를 벗어나면: 알리고, 지금 위치에서 다시 찾아 새 경로로 이어서 안내
+  function reroute() {
+    const n = S.nav; if (!n || !S.pos || n.rerouting) return;
+    n.rerouting = true; n.offCount = 0;
+    say('경로를 벗어났어요. 경로를 다시 찾을게요.'); toast('경로를 벗어나 다시 찾고 있어요');
+    const done = () => { if (S.nav === n) { n.rerouting = false; n.offCount = 0; } };
+    bestRoute(S.pos.c, n.r.coords[n.r.coords.length - 1], n.g).then(r2 => {
+      if (S.nav !== n || !r2 || !r2.coords || r2.coords.length < 2) { done(); return; }
+      r2.dest = n.r.dest; n.r = r2;
+      n.steps = (r2.steps || []).map(st => ({ st, along: project(r2.coords, st.maneuver.location).along, said: false }));
+      n.sp = n.g ? splitAt(r2.coords, n.g) : { frac: 0, along: 0 };
+      if (S.set.loc === 'sim') n.simAlong = 0;
+      drawRoute(r2, n.g); done();
+      sayAfter('새 경로로 안내할게요. ' + fmtDist(r2.dist).replace('km', '킬로미터').replace('m', '미터') + ' 남았어요.');
+      navTick();
+    }).catch(() => { done(); n.offCount = -5; toast('경로를 다시 찾지 못했어요. 지도를 보며 이동하세요'); });
   }
   function arrive() {
     const n = S.nav; if (!n) return; const dest = n.r.dest;
@@ -1006,12 +1023,12 @@
       if (false) { h += `<div class="plan-guide"><b>엘리베이터 대신 계단으로 대피하세요.</b><small>발화 위치 ${esc(fireWhere(S.inc))}<br>층을 고르면 그 층의 안내도와 대피 경로를 보여드려요.</small></div>`; $('#planBody').innerHTML = h; bind(); return; }
       const photo = LS.get(photoKey(b.id, f), null);
       const r = Plan.render(b, f, { roomId: st.room, fire: S.inc });
-      // 층과 계신 곳: 누르면 폰 기본 선택창이 뜨는 드롭다운
-      const fOpts = floors.slice().reverse().map(x => `<option value="${x}" ${x === f ? 'selected' : ''}>${Plan.floorText(x)}${x === S.inc.floor ? ' (불이 난 층)' : ''}</option>`).join('');
+      // 층과 계신 곳: 누르면 앱 안의 선택창이 아래에서 올라온다
       const curRoom = !photo && st.room ? r.rooms.find(x => x.id === st.room) : null;
-      h += `<div class="picks${photo ? ' one' : ''}"><label class="pick"><span class="k">지금 계신 층</span><b>${Plan.floorText(f)}${f === S.inc.floor ? '<i class="ftag">발화</i>' : ''}</b><span class="chev">${IC.down}</span><select id="flSel" aria-label="지금 계신 층">${fOpts}</select></label>`;
-      if (!photo) h += `<label class="pick"><span class="k">계신 곳</span><b class="${curRoom ? '' : 'none'}">${curRoom ? esc(curRoom.name) : '잘 모르겠어요'}</b><span class="chev">${IC.down}</span><select id="rmSel" aria-label="계신 곳"><option value="">잘 모르겠어요</option>${r.rooms.map(x => `<option value="${x.id}" ${x.id === st.room ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>`;
+      h += `<div class="picks${photo ? ' one' : ''}"><button class="pick" id="flPick"><span class="k">지금 계신 층</span><b>${Plan.floorText(f)}${f === S.inc.floor ? '<i class="ftag">발화</i>' : ''}</b><span class="chev">${IC.down}</span></button>`;
+      if (!photo) h += `<button class="pick" id="rmPick"><span class="k">계신 곳</span><b class="${curRoom ? '' : 'none'}">${curRoom ? esc(curRoom.name) : '잘 모르겠어요'}</b><span class="chev">${IC.down}</span></button>`;
       h += `</div>`;
+      st._rooms = photo ? [] : r.rooms;
       h += `<div class="plan-guide"><b>${photo ? '안내도의 피난 경로 화살표를 따라 가까운 비상계단으로 대피하세요.' : esc(r.text)}</b><small>${Plan.floorText(f)}${f === S.inc.floor ? ', 불이 난 층이에요. 낮은 자세로, 지나온 문은 닫으세요.' : (Plan.floorNum(f) > Plan.floorNum(S.inc.floor) ? ', 불이 난 층보다 위예요. 연기에 주의하세요.' : '')}</small></div>`;
       h += `<div class="zoombox" id="zb"><div class="zin" id="zin">${photo ? `<img src="${photo}" alt="${esc(b.name)} ${Plan.floorText(f)} 피난안내도">` : r.svg}</div><div class="zoomhint"><button data-z="-1">−</button><button data-z="1">+</button></div></div>`;
       h += `<div class="muted" style="font-size:.78rem;margin-top:8px;text-align:center">두 손가락으로 확대할 수 있어요</div><button class="btn line full" id="planFull" style="margin-top:12px">${IC.expand}전체 화면으로 보기</button>`;
@@ -1021,13 +1038,23 @@
     function bind() {
       document.querySelectorAll('#flSeg button').forEach(x => x.onclick = () => { st.floor = x.dataset.f; st.room = null; save(); draw(); });
       document.querySelectorAll('#rmSeg button').forEach(x => x.onclick = () => { st.room = x.dataset.r || null; save(); draw(); });
-      const fs = $('#flSel'); if (fs) fs.onchange = () => { st.floor = fs.value; st.room = null; save(); draw(); };
-      const rs = $('#rmSel'); if (rs) rs.onchange = () => { st.room = rs.value || null; save(); draw(); };
+      const fp = $('#flPick'); if (fp) fp.onclick = () => pickSheet('지금 계신 층', floors.slice().reverse().map(x => ({ v: x, t: Plan.floorText(x), tag: x === S.inc.floor ? '발화' : '' })), st.floor, v => { st.floor = v; st.room = null; save(); draw(); });
+      const rp = $('#rmPick'); if (rp) rp.onclick = () => pickSheet('계신 곳', [{ v: '', t: '잘 모르겠어요' }].concat((st._rooms || []).slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'ko', { numeric: true })).map(x => ({ v: x.id, t: x.name }))), st.room || '', v => { st.room = v || null; save(); draw(); });
       const on = document.querySelector('#flSeg .on'); if (on) on.scrollIntoView({ inline: 'center', block: 'nearest' });
     }
     function save() { if (S.em) { S.em.floor = st.floor; S.em.room = st.room; renderEm(); } }
     draw();
     return L;
+  }
+  // 앱 안의 선택창(아래에서 올라오는 목록)
+  function pickSheet(title, items, cur, onPick) {
+    const host = $('#layer'); const el = document.createElement('div'); el.className = 'psheet';
+    el.innerHTML = `<div class="ps-dim"></div><div class="ps-box" role="dialog" aria-label="${esc(title)}"><div class="ps-grab"></div><div class="ps-h"><b>${esc(title)}</b><button class="ps-x" aria-label="닫기">${IC.close}</button></div><div class="ps-list">${items.map((it, i) => `<button class="ps-it${it.v === cur ? ' on' : ''}" data-i="${i}"><span class="tx"><b>${esc(it.t)}</b>${it.sub ? `<small>${esc(it.sub)}</small>` : ''}</span>${it.tag ? `<i class="ftag">${esc(it.tag)}</i>` : ''}<span class="ck">${IC.check}</span></button>`).join('')}</div></div>`;
+    host.appendChild(el);
+    const close = () => { if (el._gone) return; el._gone = true; el.classList.add('out'); setTimeout(() => el.remove(), motionOn() ? 260 : 0); };
+    el.querySelector('.ps-dim').onclick = close; el.querySelector('.ps-x').onclick = close;
+    el.querySelectorAll('.ps-it').forEach(b => b.onclick = () => { const it = items[+b.dataset.i]; el.querySelectorAll('.ps-it').forEach(x => x.classList.toggle('on', x === b)); setTimeout(() => { close(); if (it.v !== cur) onPick(it.v); }, motionOn() ? 120 : 0); });
+    const on = el.querySelector('.ps-it.on'); if (on) { const L = el.querySelector('.ps-list'); L.scrollTop = Math.max(0, on.offsetTop - L.clientHeight / 2 + on.offsetHeight / 2); }
   }
   // 피난안내도 크게 보기: 앱 화면을 꽉 채우고 세로 높이에 맞춰 보여줌(좌우로 밀어 보기)
   function openPlanFull(inner, title) {
@@ -1367,7 +1394,7 @@
         ${S.cases[0] ? `<button class="setrow" id="myCase"><span class="ic">${IC.doc}</span><span class="tx"><b>내 접수번호</b><small>${esc(S.cases[0].no)}</small></span></button>` : ''}
         <button class="setrow" id="devRow"><span class="ic">${IC.code}</span><span class="tx"><b>개발자 모드</b><small>${S.set.dev ? '켜짐' : '꺼짐'}</small></span><span class="switch ${S.set.dev ? 'on' : ''}"></span></button>
         ${S.set.dev ? `<button class="btn dark full" id="devOpen" style="margin-top:4px">시연 설정</button>` : ''}
-        <div class="ver">${CONFIG.name} 1.9.12</div>`;
+        <div class="ver">${CONFIG.name} 1.9.13</div>`;
       document.querySelectorAll('#setBody .segc').forEach(sg => sg.querySelectorAll('button').forEach(b => b.onclick = () => segSlide(sg, b, () => { S.set[sg.dataset.k] = b.dataset.v; saveSet(); applyLook(); draw(); })));
       const flip = (el, fn) => { el.classList.toggle('on'); setTimeout(fn, motionOn() ? 240 : 0); };
       $('#fsSys').onclick = e => flip(e.currentTarget, () => { S.set.fs = S.set.fs === 'system' ? 'm' : 'system'; saveSet(); applyLook(); draw(); });
@@ -1535,7 +1562,7 @@
     if (navigator.vibrate) navigator.vibrate(15);
     modal(`<h3>이 위치로 무엇을 할까요?</h3><p class="muted">${c[1].toFixed(5)}, ${c[0].toFixed(5)}</p><div class="list"><button class="row" id="da-fire"><span class="ic" style="background:var(--danger)">${IC.fire}</span><span class="tx"><b>이 건물에 화재 발령</b><small>건물 모양으로 안내도를 만들어요</small></span></button><button class="row" id="da-me"><span class="ic" style="background:var(--safe)">${IC.pin}</span><span class="tx"><b>내 위치를 여기로</b><small>지정 위치로 바꿔요</small></span></button></div>`);
     $('#da-fire').onclick = async () => { closeModal(); const b = await buildingAt(c); newIncident(b, null, S.set.side || '동쪽'); toast(b.name + '에 화재를 발령했어요'); };
-    $('#da-me').onclick = () => { closeModal(); S.set.loc = 'sim'; saveSet(); stopGeo(); setPos(c, 6, null); };
+    $('#da-me').onclick = () => { closeModal(); S.set.loc = 'sim'; saveSet(); if (S.nav) { if (S.nav.r && project(S.nav.r.coords, c).off > 35) { S.pos = { c, acc: 6, h: null, t: Date.now() }; updateMe(); reroute(); } else { S.nav.simAlong = project(S.nav.r.coords, c).along; setPos(c, 6, null); } return; } stopGeo(); setPos(c, 6, null); };
   }
   function pushCBS() {
     if (S.inc) { S.inc.recv = true; saveInc(); renderStatus(); }
