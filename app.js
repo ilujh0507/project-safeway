@@ -232,7 +232,7 @@
   /* ================= 카메라(내 위치 · 나침반) ================= */
   function setCam(m) {
     S.cam = m; const b = $('#btnLocate'); b.classList.toggle('follow', m === 'follow'); b.classList.toggle('heading', m === 'heading');
-    if (m !== 'heading' && map) { /* 회전 유지, 나침반 버튼으로 북쪽 복귀 */ }
+    if (meMarker) updateMe(); // 방향 표시는 나침반 모드(또는 길 안내 중)에서만
     $('#btnCompass').hidden = !(map && Math.abs(map.getBearing()) >= 2) && m !== 'heading';
   }
   $('#btnLocate').onclick = async () => {
@@ -295,7 +295,7 @@
     if (!S.pos || !map) return;
     meMarker.setLngLat(S.pos.c); if (!meMarker._map) meMarker.addTo(map);
     const el = meMarker.getElement(); const h = S.heading != null ? S.heading : S.pos.h;
-    el.classList.toggle('has-heading', h != null); if (h != null) el.querySelector('.cone').style.transform = 'rotate(' + h + 'deg)';
+    const showH = h != null && (S.cam === 'heading' || !!S.nav); el.classList.toggle('has-heading', showH); if (showH) el.querySelector('.cone').style.transform = 'rotate(' + h + 'deg)';
     const src = map.getSource('acc'); if (src) src.setData({ type: 'FeatureCollection', features: S.pos.acc > 15 ? [{ type: 'Feature', geometry: { type: 'Polygon', coordinates: [circle(S.pos.c, S.pos.acc, 48)] } }] : [] });
   }
   // 위치를 기다린다: 오차 50m 이하가 잡히거나 10초가 지나면 그때까지의 가장 좋은 값
@@ -1193,7 +1193,7 @@
         ${S.cases[0] ? `<button class="setrow" id="myCase"><span class="ic">${IC.doc}</span><span class="tx"><b>내 접수번호</b><small>${esc(S.cases[0].no)}</small></span></button>` : ''}
         <button class="setrow" id="devRow"><span class="ic">${IC.code}</span><span class="tx"><b>개발자 모드</b><small>${S.set.dev ? '켜짐' : '꺼짐'}</small></span><span class="switch ${S.set.dev ? 'on' : ''}"></span></button>
         ${S.set.dev ? `<button class="btn dark full" id="devOpen" style="margin-top:4px">시연 설정</button>` : ''}
-        <div class="ver">${CONFIG.name} 1.5.3</div>`;
+        <div class="ver">${CONFIG.name} 1.5.4</div>`;
       document.querySelectorAll('#setBody .segc').forEach(sg => sg.querySelectorAll('button').forEach(b => b.onclick = () => segSlide(sg, b, () => { S.set[sg.dataset.k] = b.dataset.v; saveSet(); applyLook(); draw(); })));
       const flip = (el, fn) => { el.classList.toggle('on'); setTimeout(fn, motionOn() ? 240 : 0); };
       $('#fsSys').onclick = e => flip(e.currentTarget, () => { S.set.fs = S.set.fs === 'system' ? 'm' : 'system'; saveSet(); applyLook(); draw(); });
