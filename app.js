@@ -19,10 +19,13 @@
     walk: 1.25 // m/s
   };
   const PRESETS = [
-    { id: 'W1441620363', name: '홍익대학교 홍문관', short: '홍문관', addr: '서울 마포구 와우산로 94', kind: 'university', prefix: 'R', levels: 16, basements: 4, height: 65,
+    { id: 'W1441620363', name: '홍익대학교 홍문관', short: '홍문관', addr: '서울 마포구 와우산로 94', kind: 'university', prefix: 'R', levels: 16, basements: 4, lobby: true, height: 65, // L층, 1~9층은 실제 안내도를 plan.js에 옮겨 그림
       ring: [[126.9243492, 37.5522577], [126.9245027, 37.5521514], [126.9245546, 37.5521949], [126.9247464, 37.5523641], [126.9248115, 37.5524223], [126.9248889, 37.5524881], [126.9249302, 37.5525191], [126.9249444, 37.5525087], [126.924914, 37.552484], [126.9249378, 37.5524674], [126.9251878, 37.5522939], [126.9252301, 37.5523352], [126.9253129, 37.5522796], [126.9254485, 37.5524203], [126.9253712, 37.5524699], [126.925456, 37.5525626], [126.9253039, 37.5526585], [126.9252151, 37.5525651], [126.9250891, 37.55266], [126.9252554, 37.5527838], [126.9251059, 37.5529004], [126.9247351, 37.5526002], [126.9246725, 37.5525225], [126.9246168, 37.5524951], [126.9244031, 37.5523051], [126.9243492, 37.5522577]] },
     { id: 'W618134177', name: 'AK&홍대', short: 'AK&홍대', addr: '서울 마포구 양화로 188', kind: 'commercial', levels: 9, basements: 2, height: 40,
-      ring: [[126.9259101, 37.5580123], [126.9263557, 37.5576977], [126.9265856, 37.5575353], [126.926819, 37.5573727], [126.9268458, 37.557354], [126.9270895, 37.5575811], [126.926903, 37.5577108], [126.9262786, 37.5581451], [126.9261984, 37.5581425], [126.9261192, 37.5581984], [126.9259101, 37.5580123]] }
+      ring: [[126.9259101, 37.5580123], [126.9263557, 37.5576977], [126.9265856, 37.5575353], [126.926819, 37.5573727], [126.9268458, 37.557354], [126.9270895, 37.5575811], [126.926903, 37.5577108], [126.9262786, 37.5581451], [126.9261984, 37.5581425], [126.9261192, 37.5581984], [126.9259101, 37.5580123]] },
+    { id: 'W358993913', name: '와이즈파크', short: '와이즈파크', addr: '서울 마포구 양화로 176', kind: 'commercial', levels: 11, basements: 2, height: 56,
+      // 1~7층은 동호가 찍은 실제 안내도 배치를 plan.js CUSTOM에 옮겨 그림(2026-12-01)
+      ring: [[126.9246063, 37.5571585], [126.9248713, 37.5569367], [126.9253362, 37.5572857], [126.9250711, 37.5575076], [126.9246063, 37.5571585]] }
   ];
   // 지도 아이콘: 흰 테두리 동그라미 안에 채워진 흰 아이콘
   const CATS = {
@@ -402,7 +405,7 @@
   }
   function newIncident(b, floor, side) {
     const fl = floor || pickFloor(b);
-    S.inc = { id: 'F' + Date.now().toString(36), b: { id: b.id, name: b.name, short: b.short, addr: b.addr, kind: b.kind, prefix: b.prefix, levels: b.levels, basements: b.basements, height: b.height, ring: b.ring, center: b.center || centroid(b.ring) }, floor: fl, side: side || '동쪽', started: Date.now(), updated: Date.now(), status: 'live', rev: 1 };
+    S.inc = { id: 'F' + Date.now().toString(36), b: { id: b.id, name: b.name, short: b.short, addr: b.addr, kind: b.kind, prefix: b.prefix, levels: b.levels, basements: b.basements, lobby: b.lobby, height: b.height, ring: b.ring, center: b.center || centroid(b.ring) }, floor: fl, side: side || '동쪽', started: Date.now(), updated: Date.now(), status: 'live', rev: 1 };
     saveInc(); drawIncident();
   }
   function pickFloor(b) { const fl = Plan.floorsOf(b).filter(f => f[0] !== 'B'); return fl[Math.floor(fl.length / 2)] || '1'; }
@@ -982,8 +985,8 @@
       if (false) { h += `<div class="plan-guide"><b>엘리베이터 대신 계단으로 대피하세요.</b><small>발화 위치 ${esc(fireWhere(S.inc))}<br>층을 고르면 그 층의 안내도와 대피 경로를 보여드려요.</small></div>`; $('#planBody').innerHTML = h; bind(); return; }
       const photo = LS.get(photoKey(b.id, f), null);
       const r = Plan.render(b, f, { roomId: st.room, fire: S.inc });
-      h += `<div class="eyebrow" style="margin:4px 0 8px">어디에 계세요?</div><div class="seg rooms" id="rmSeg"><button data-r="" class="${!st.room ? 'on' : ''}">잘 모르겠어요</button>${r.rooms.map(x => `<button data-r="${x.id}" class="${x.id === st.room ? 'on' : ''}">${esc(x.name)}</button>`).join('')}</div>`;
-      h += `<div class="plan-guide"><b>${photo ? '안내도의 빨간 화살표를 따라 대피하세요.' : esc(r.text)}</b><small>${Plan.floorText(f)}${f === S.inc.floor ? ', 불이 난 층이에요. 낮은 자세로, 지나온 문은 닫으세요.' : (Plan.floorNum(f) > Plan.floorNum(S.inc.floor) ? ', 불이 난 층보다 위예요. 연기에 주의하세요.' : '')}</small></div>`;
+      if (!photo) h += `<div class="eyebrow" style="margin:4px 0 8px">어디에 계세요?</div><div class="seg rooms" id="rmSeg"><button data-r="" class="${!st.room ? 'on' : ''}">잘 모르겠어요</button>${r.rooms.map(x => `<button data-r="${x.id}" class="${x.id === st.room ? 'on' : ''}">${esc(x.name)}</button>`).join('')}</div>`;
+      h += `<div class="plan-guide"><b>${photo ? '안내도의 피난 경로 화살표를 따라 가까운 비상계단으로 대피하세요.' : esc(r.text)}</b><small>${Plan.floorText(f)}${f === S.inc.floor ? ', 불이 난 층이에요. 낮은 자세로, 지나온 문은 닫으세요.' : (Plan.floorNum(f) > Plan.floorNum(S.inc.floor) ? ', 불이 난 층보다 위예요. 연기에 주의하세요.' : '')}</small></div>`;
       h += `<div class="zoombox" id="zb"><div class="zin" id="zin">${photo ? `<img src="${photo}" alt="${esc(b.name)} ${Plan.floorText(f)} 피난안내도">` : r.svg}</div><div class="zoomhint"><button data-z="-1">−</button><button data-z="1">+</button></div></div>`;
       h += `<div class="muted" style="font-size:.78rem;margin-top:8px;text-align:center">두 손가락으로 확대할 수 있어요</div><button class="btn line full" id="planFull" style="margin-top:12px">${IC.expand}전체 화면으로 보기</button>`;
       $('#planBody').innerHTML = h; bind(); zoomable($('#zb'), $('#zin'));
@@ -1324,7 +1327,7 @@
         ${S.cases[0] ? `<button class="setrow" id="myCase"><span class="ic">${IC.doc}</span><span class="tx"><b>내 접수번호</b><small>${esc(S.cases[0].no)}</small></span></button>` : ''}
         <button class="setrow" id="devRow"><span class="ic">${IC.code}</span><span class="tx"><b>개발자 모드</b><small>${S.set.dev ? '켜짐' : '꺼짐'}</small></span><span class="switch ${S.set.dev ? 'on' : ''}"></span></button>
         ${S.set.dev ? `<button class="btn dark full" id="devOpen" style="margin-top:4px">시연 설정</button>` : ''}
-        <div class="ver">${CONFIG.name} 1.9.2</div>`;
+        <div class="ver">${CONFIG.name} 1.9.6</div>`;
       document.querySelectorAll('#setBody .segc').forEach(sg => sg.querySelectorAll('button').forEach(b => b.onclick = () => segSlide(sg, b, () => { S.set[sg.dataset.k] = b.dataset.v; saveSet(); applyLook(); draw(); })));
       const flip = (el, fn) => { el.classList.toggle('on'); setTimeout(fn, motionOn() ? 240 : 0); };
       $('#fsSys').onclick = e => flip(e.currentTarget, () => { S.set.fs = S.set.fs === 'system' ? 'm' : 'system'; saveSet(); applyLook(); draw(); });
@@ -1353,7 +1356,7 @@
       const inc = S.inc; const live = inc && inc.status !== 'out';
       const auto = S.set.loc === 'sim', pick = S.set.fireAt === 'pick';
       const tb = live ? inc.b : (pick ? presetBuilding(S.set.preset) : (S.set.hereB || null));
-      const floors = tb ? Plan.floorsOf(tb) : [];
+      const floors = tb ? Plan.floorsOf(tb).slice().reverse() : []; // 시연 설정은 아래층부터
       const curFloor = live ? inc.floor : (floors.indexOf(S.set.ffloor) >= 0 ? S.set.ffloor : (tb ? pickFloor(tb) : null));
       const lbl = (t, extra) => `<div class="lbl" style="margin-top:16px">${t}${extra || ''}</div>`;
       const prevCx = {}; if (motionOn()) body.querySelectorAll('.cx').forEach(w => { prevCx[w.dataset.cx] = { h: w.offsetHeight, html: w.innerHTML }; });
@@ -1398,7 +1401,7 @@
         if (!c) { finding = false; draw(); toast('위치를 찾지 못했어요. 위치 권한을 확인해 주세요'); return; }
         map.jumpTo({ center: c, zoom: 17.5 }); await new Promise(r => { let d = false; const f = () => { if (!d) { d = true; r(); } }; map.once('idle', f); setTimeout(f, 2500); });
         const b = await buildingAt(c);
-        S.set.hereC = c; S.set.hereB = { id: b.id, name: b.name, short: b.short || b.name, addr: b.addr, kind: b.kind, prefix: b.prefix, levels: b.levels, basements: b.basements, height: b.height, ring: b.ring, center: b.center || centroid(b.ring) };
+        S.set.hereC = c; S.set.hereB = { id: b.id, name: b.name, short: b.short || b.name, addr: b.addr, kind: b.kind, prefix: b.prefix, levels: b.levels, basements: b.basements, lobby: b.lobby, height: b.height, ring: b.ring, center: b.center || centroid(b.ring) };
         S.set.ffloor = null; saveSet(); finding = false;
         if (auto) { endNav(true); startGeo(); }
         toast(b.name + '을(를) 찾았어요'); draw();

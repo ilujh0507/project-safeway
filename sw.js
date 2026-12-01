@@ -1,5 +1,5 @@
 /* 세이프웨이 오프라인 캐시: 앱 화면은 먼저 캐시, 지도 타일·글꼴은 캐시 후 갱신 */
-const VER = 'sw-1.9.2';
+const VER = 'sw-1.9.6';
 const SHELL = ['./', 'index.html', 'places-seoul.json', 'app.css', 'app.js', 'plan.js', 'icon.svg', 'manifest.webmanifest', 'vendor/maplibre-gl.js', 'vendor/maplibre-gl.css'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VER).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VER && k !== 'sw-tiles').map(k => caches.delete(k)))).then(() => self.clients.claim())); });
