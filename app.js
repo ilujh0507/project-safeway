@@ -246,7 +246,8 @@
     const center = S.inc ? S.inc.b.center : (S.set.loc === 'sim' ? simCenter() : CONFIG.home);
     map = new maplibregl.Map({ container: 'map', style: mapStyle(styleTheme === 'dark'), center, zoom: 16, attributionControl: { compact: false }, localIdeographFontFamily: "'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic',sans-serif", pitchWithRotate: false, dragRotate: true, fadeDuration: motionOn() ? 200 : 0 });
     map.touchZoomRotate.enableRotation();
-    const _ease = map.easeTo.bind(map); map.easeTo = (o, e) => _ease(Object.assign({ easing: spring }, o), e);
+    const _ease = map.easeTo.bind(map); map.easeTo = (o, e) => { camOwner = folCall ? 'f' : 'o'; return _ease(Object.assign({ easing: spring }, o), e); };
+    const _jump = map.jumpTo.bind(map); map.jumpTo = (o, e) => { camOwner = folCall ? 'f' : 'o'; return _jump(o, e); };
     map.on('load', addAppLayers);
     map.on('dragstart', e => { if (e.originalEvent) setCam('free'); });
     let lmT; map.on('moveend', () => { if (S.sheet === 'list' && S.listBase === 'map' && S.searching && S.search) { clearTimeout(lmT); lmT = setTimeout(() => { if (S.sheet === 'list' && S.searching && S.search) listSearch(); }, 150); return; } if (S.sheet === 'list' && S.listBase === 'map' && S.cat) { clearTimeout(lmT); lmT = setTimeout(() => { if (S.sheet === 'list' && S.listBase === 'map' && S.cat) listCat(); }, 150); } });
@@ -255,7 +256,22 @@
     longPress();
     const el = document.createElement('div'); el.className = 'me'; el.innerHTML = '<div class="halo"></div><div class="cone"></div><div class="core"></div>';
     meMarker = new maplibregl.Marker({ element: el, rotationAlignment: 'map', className: 'me-mk' });
+    // 아이폰(카톡 브라우저 포함): 화면 크기가 바뀌어도 지도가 알아채게 하고, 따라가기 중 내 위치가 가운데서 벗어나면 바로 맞춘다
+    const fit = () => { try { map.resize(); } catch (e) { } if (S.cam !== 'free' && camOwner === 'f') recenter(); };
+    let fitT; const fitSoon = () => { clearTimeout(fitT); fitT = setTimeout(fit, 120); };
+    window.addEventListener('resize', fitSoon); window.addEventListener('orientationchange', fitSoon);
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', fitSoon);
+    map.on('moveend', () => { if (S.cam === 'free' || camOwner !== 'f' || !S.pos || map.isMoving()) return; if (offCenter() > 40) recenter(); });
   }
+  // 내 위치 점이 지도 가운데(여백 반영)에서 얼마나 벗어났는지(px)
+  function offCenter() {
+    if (!S.pos || !map) return 0; const c = map.getContainer(), pd = map.getPadding(), pt = map.project(S.pos.c);
+    const cx = pd.left + (c.clientWidth - pd.left - pd.right) / 2, cy = pd.top + (c.clientHeight - pd.top - pd.bottom) / 2;
+    return Math.hypot(pt.x - cx, pt.y - cy);
+  }
+  let camOwner = 'o', folCall = false; // 마지막 지도 이동이 '내 위치 따라가기'였는지
+  function asFollow(f) { folCall = true; try { f(); } finally { folCall = false; } }
+  function recenter() { if (S.pos && map) asFollow(() => map.jumpTo({ center: S.pos.c })); }
   function dur(ms) { return motionOn() ? Math.round(ms * .8) : 0; }
   // 지도 움직임도 화면과 같은 스프링 곡선(감쇠 1, 튕김 없음)
   const SPR_K = 7.6, SPR_N = 1 - (1 + SPR_K) * Math.exp(-SPR_K);
@@ -270,17 +286,18 @@
   $('#btnLocate').onclick = async () => {
     if (!S.pos) { toast('위치를 찾고 있어요'); startGeo(); return; }
     if (S.cam === 'follow') {
-      const ok = await enableCompass();
+      recenter();
+      const ok = await Promise.race([enableCompass(), new Promise(r => setTimeout(() => r(false), 4000))]);
       if (ok) { setCam('heading'); followCam(true); return; }
       toast('이 기기에서는 방향 정보를 쓸 수 없어요');
     }
-    setCam('follow'); map.easeTo({ center: S.pos.c, bearing: 0, zoom: Math.max(map.getZoom(), 16.5), duration: dur(500) });
+    setCam('follow'); asFollow(() => map.easeTo({ center: S.pos.c, bearing: 0, zoom: Math.max(map.getZoom(), 16.5), duration: dur(500) }));
   };
   $('#btnCompass').onclick = () => { if (S.cam === 'heading') setCam('follow'); map.easeTo({ bearing: 0, duration: dur(400) }); };
   function followCam(force) {
     if (!S.pos || !map) return;
-    if (S.cam === 'follow' || force) map.easeTo({ center: S.pos.c, duration: dur(600), easing: t => 1 - Math.pow(1 - t, 3) });
-    if (S.cam === 'heading') { const h = S.heading != null ? S.heading : (S.pos.h != null ? S.pos.h : map.getBearing()); map.easeTo({ center: S.pos.c, bearing: h, duration: dur(400) }); }
+    if (S.cam === 'follow' || force) asFollow(() => map.easeTo({ center: S.pos.c, duration: dur(600), easing: t => 1 - Math.pow(1 - t, 3) }));
+    if (S.cam === 'heading') { const h = curHeading(); asFollow(() => map.easeTo({ center: S.pos.c, bearing: h, duration: dur(400) })); }
   }
   let compassOn = false;
   async function enableCompass() {
@@ -288,12 +305,15 @@
     if (S.set.loc === 'sim') { compassOn = true; return true; }
     try {
       if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') { const r = await DeviceOrientationEvent.requestPermission(); if (r !== 'granted') return false; }
-      const h = e => { let hd = null; if (e.webkitCompassHeading != null) hd = e.webkitCompassHeading; else if (e.absolute && e.alpha != null) hd = 360 - e.alpha; if (hd == null) return; S.heading = hd; updateMe(); if (S.cam === 'heading') throttleRotate(); };
+      const h = e => { let hd = null; if (e.webkitCompassHeading != null) hd = e.webkitCompassHeading; else if (e.absolute && e.alpha != null) hd = 360 - e.alpha; if (hd == null) return; if (S.heading != null) { const d = ((hd - S.heading + 540) % 360) - 180; if (Math.abs(d) < 2) return; hd = (S.heading + d * .35 + 360) % 360; } S.heading = hd; if (simWalking()) return; updateMe(); if (S.cam === 'heading') throttleRotate(); };
       if ('ondeviceorientationabsolute' in window) window.addEventListener('deviceorientationabsolute', h); else window.addEventListener('deviceorientation', h);
       compassOn = true; return true;
     } catch (e) { return false; }
   }
-  let rotT = 0; function throttleRotate() { const n = Date.now(); if (n - rotT < 120) return; rotT = n; if (S.pos) map.easeTo({ center: S.pos.c, bearing: S.heading, duration: 110, easing: t => t }); }
+  // 자동 이동으로 걷는 중이면 폰 나침반 대신 걷는 방향을 쓴다
+  function simWalking() { return S.set.loc === 'sim' && !!S.pos && S.pos.h != null; }
+  function curHeading(raw) { if (!S.pos) return S.heading; if (simWalking()) return S.pos.h; const h = S.heading != null ? S.heading : S.pos.h; return h != null || raw ? h : map.getBearing(); }
+  let rotT = 0; function throttleRotate() { const n = Date.now(); if (n - rotT < 120) return; rotT = n; if (S.pos) asFollow(() => map.easeTo({ center: S.pos.c, bearing: S.heading, duration: 110, easing: t => t })); }
 
   /* ================= 위치 ================= */
   let watchId = null, simTimer = null;
@@ -327,7 +347,7 @@
   function updateMe() {
     if (!S.pos || !map) return;
     meMarker.setLngLat(S.pos.c); if (!meMarker._map) meMarker.addTo(map);
-    const el = meMarker.getElement(); const h = S.heading != null ? S.heading : S.pos.h;
+    const el = meMarker.getElement(); const h = curHeading(true);
     const showH = h != null && (S.cam === 'heading' || !!S.nav); el.classList.toggle('has-heading', showH); if (showH) el.querySelector('.cone').style.transform = 'rotate(' + h + 'deg)';
     const src = map.getSource('acc'); if (src) src.setData({ type: 'FeatureCollection', features: S.pos.acc > 15 ? [{ type: 'Feature', geometry: { type: 'Polygon', coordinates: [circle(S.pos.c, S.pos.acc, 48)] } }] : [] });
   }
@@ -1042,7 +1062,7 @@
   function closeLayer() {
     const el = $('#layer'); const cb = el._onClose;
     if (layerStack.length) { const p = layerStack.pop(); layerGhost(el, 'over'); el.innerHTML = p.html; el.classList.remove('pop'); el.offsetHeight; if (motionOn()) el.classList.add('pop'); el._onClose = p.onClose; el.querySelectorAll('[data-close]').forEach(b => b.onclick = closeLayer); el._redraw = p.rebind || null; if (p.rebind) p.rebind(); const lb = el.querySelector('.lbody'); if (lb && p.scroll) lb.scrollTop = p.scroll; if (cb) cb(); if (el._rebind) el._rebind(); return; }
-    el.classList.add('out'); layerHideT = setTimeout(() => { layerHideT = null; el.hidden = true; el.classList.remove('out'); el.innerHTML = ''; }, motionOn() ? 480 : 0);
+    el.classList.remove('pop'); el.style.animation = 'none'; el.offsetHeight; el.style.animation = ''; el.classList.add('out'); layerHideT = setTimeout(() => { layerHideT = null; el.hidden = true; el.classList.remove('out'); el.innerHTML = ''; }, motionOn() ? 480 : 0);
     if (cb) cb();
   }
   // 화면이 쌓이는 느낌: 이전 화면의 복사본을 잠깐 아래(열 때) 또는 위(닫을 때)에 두고 밀어낸다
@@ -1081,6 +1101,18 @@
   };
   const STEPS = ['접수', '상담', '서류 확인', '완료'];
   function saveCases() { if (!LS.set('cases', S.cases)) toast('기기 저장 공간이 부족해요'); }
+  // 로그아웃: 로그인된 화면이 오른쪽으로 빠지고, 로그인 전 화면이 아래에서 드러난다
+  function careSlideOut() {
+    const el = $('#care');
+    if (motionOn()) {
+      const sc = el.scrollTop;
+      const g = el.cloneNode(true); g.removeAttribute('id'); g.querySelectorAll('[id]').forEach(x => x.removeAttribute('id'));
+      g.classList.add('care-ghost'); el.parentNode.insertBefore(g, el.nextSibling); g.scrollTop = sc;
+      setTimeout(() => g.remove(), 560);
+    }
+    renderCare(); el.scrollTop = 0;
+    if (motionOn()) { el.classList.remove('care-back'); el.offsetHeight; el.classList.add('care-back'); setTimeout(() => el.classList.remove('care-back'), 560); }
+  }
   function renderCare() {
     const el = $('#care');
     if (!S.auth) {
@@ -1116,7 +1148,7 @@
     if ($('#c-cur')) $('#c-cur').onclick = () => statusLayer(cur);
     if ($('#c-todo')) $('#c-todo').onclick = () => doTodo(cur);
     document.querySelectorAll('#care .case').forEach(b => b.onclick = () => statusLayer(S.cases[+b.dataset.i]));
-    $('#c-logout').onclick = () => { S.auth = null; LS.del('auth'); renderCare(); };
+    $('#c-logout').onclick = () => { S.auth = null; LS.del('auth'); careSlideOut(); };
   }
   function stepIndex(c) { return { recv: 0, consult: 1, docs: 2, more: 2, done: 3, closed: 3 }[c.state] || 0; }
   function todoOf(c) {
@@ -1327,7 +1359,7 @@
         ${S.cases[0] ? `<button class="setrow" id="myCase"><span class="ic">${IC.doc}</span><span class="tx"><b>내 접수번호</b><small>${esc(S.cases[0].no)}</small></span></button>` : ''}
         <button class="setrow" id="devRow"><span class="ic">${IC.code}</span><span class="tx"><b>개발자 모드</b><small>${S.set.dev ? '켜짐' : '꺼짐'}</small></span><span class="switch ${S.set.dev ? 'on' : ''}"></span></button>
         ${S.set.dev ? `<button class="btn dark full" id="devOpen" style="margin-top:4px">시연 설정</button>` : ''}
-        <div class="ver">${CONFIG.name} 1.9.6</div>`;
+        <div class="ver">${CONFIG.name} 1.9.9</div>`;
       document.querySelectorAll('#setBody .segc').forEach(sg => sg.querySelectorAll('button').forEach(b => b.onclick = () => segSlide(sg, b, () => { S.set[sg.dataset.k] = b.dataset.v; saveSet(); applyLook(); draw(); })));
       const flip = (el, fn) => { el.classList.toggle('on'); setTimeout(fn, motionOn() ? 240 : 0); };
       $('#fsSys').onclick = e => flip(e.currentTarget, () => { S.set.fs = S.set.fs === 'system' ? 'm' : 'system'; saveSet(); applyLook(); draw(); });
@@ -1521,5 +1553,5 @@
     if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
   }
   start();
-  window.__sw = { S, get map() { return map; }, drawRoute, boot, newIncident, presetBuilding, setTab, openPlan, planEvac };
+  window.__sw = { S, get map() { return map; }, drawRoute, startNav, boot, newIncident, presetBuilding, setTab, openPlan, planEvac };
 })();

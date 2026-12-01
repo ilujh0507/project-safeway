@@ -735,3 +735,12 @@ body.searching #chips > *{ pointer-events:none; }
 /* 1.9.2 위 4개 버튼: 전체 폭은 그대로, 글자 양에 따라 너비가 달라짐 */
 .chips{ display:flex; }
 .chips .chip{ flex:1 1 auto; padding:0 .55rem; }
+
+/* ============ 1.9.7 ============ */
+/* 단계를 되돌린 뒤 닫아도 오른쪽으로 빠지게 */
+.layer.pop.out{ animation:layerOut var(--d) var(--ease) forwards; }
+/* 로그아웃: 로그인된 화면이 오른쪽으로 빠짐 */
+.page.care-ghost{ z-index:4; pointer-events:none; box-shadow:-10px 0 40px rgba(0,0,0,.12); animation:layerOut var(--d) var(--ease) forwards; }
+#care.care-back{ animation:layerPop var(--d) var(--ease); }
+/* 아이폰: 두 번 톡 확대와 화면 전체 확대를 막아 지도 가운데가 어긋나지 않게 */
+html,body{ touch-action:manipulation; }
