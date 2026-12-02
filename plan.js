@@ -42,6 +42,7 @@
   }
   function floorNum(f) { return f === 'L' ? 0 : f[0] === 'B' ? -parseInt(f.slice(1), 10) : parseInt(f, 10); }
   function floorText(f) { return f === 'L' ? '로비층' : f[0] === 'B' ? '지하 ' + f.slice(1) + '층' : f + '층'; }
+  function floorKo(f) { return f === 'L' ? '로비' : f[0] === 'B' ? '지하' + f.slice(1) : f + '층'; }
   function floorShort(f) { return f === 'L' || f[0] === 'B' ? f : f + 'F'; }
 
   // ---------- 레이아웃 ----------
@@ -571,5 +572,5 @@
     return { svg, text: R.text, rooms: L.rooms.map(rm => ({ id: rm.id, name: rm.name })), blocked: R.hz.blocked, stair: R.stair };
   }
 
-  window.Plan = { floorsOf, floorText, floorShort, floorNum, render, rooms: (b, f) => (customOf(b, f) ? layoutCustom(b, f) : layout(b, f)).rooms.map(r => ({ id: r.id, name: r.name })), hasReal: (b, f) => !!customOf(b, f), hashStr };
+  window.Plan = { floorsOf, floorText, floorShort, floorKo, floorNum, render, rooms: (b, f) => (customOf(b, f) ? layoutCustom(b, f) : layout(b, f)).rooms.map(r => ({ id: r.id, name: r.name })), hasReal: (b, f) => !!customOf(b, f), hashStr };
 })();

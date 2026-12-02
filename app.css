@@ -385,6 +385,8 @@ textarea.inp,input.inp{ width:100%; border:0; background:var(--card); border-rad
 .stepper .st b{ display:block; font-size:.85rem; color:var(--sub); }
 .stepper .st.done b,.stepper .st.cur b{ color:var(--ink); }
 .stepper .st.cur b{ color:var(--ok); } .stepper .st.cur.warn b{ color:#C9861F; } .stepper .st.cur.end b{ color:var(--ink2); }
+.stepper .st.skip i{ background:var(--card2); box-shadow:0 0 0 1.5px var(--line) inset; } .stepper .st.skip b{ color:var(--sub); }
+.modal-card .m-119{ display:block; text-align:center; margin-top:12px; font-size:.9rem; font-weight:600; color:var(--sub); text-decoration:underline; text-underline-offset:3px; }
 .stepper .st small{ display:block; font-size:.7rem; color:var(--sub); margin-top:2px; line-height:1.35; }
 .stepper::before{ content:""; position:absolute; left:12%; right:12%; top:8px; border-top:2.5px dotted var(--line); }
 .stepper .fillline{ position:absolute; left:12%; top:8px; border-top:2.5px dotted var(--ok); transition:width .6s var(--ease); }

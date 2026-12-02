@@ -193,10 +193,13 @@
   function admFC() { return { type: 'FeatureCollection', features: (PLACES.labels || []).map(l => ({ type: 'Feature', properties: { n: l.n, l: l.l }, geometry: { type: 'Point', coordinates: l.c } })) }; }
   function inSeoul(c) { return !!(PLACES.seoul && inRing(c, PLACES.seoul[0])); }
   function farMin() { return S.cat ? 10.5 : 12.5; }
+  // 대피 모드 길안내 중에는 시설 핀을 숨긴다(평상시 길안내는 그대로 보임)
+  function poiVis() { const v = S.nav && S.em ? 'none' : 'visible'; ['poi', 'poi-far'].forEach(l => { if (map && map.getLayer(l)) map.setLayoutProperty(l, 'visibility', v); }); }
   function refreshPoi() {
     ['poi', 'poi-far'].forEach(l => { if (!map.getLayer(l)) return; map.setFilter(l, poiFilter(l === 'poi')); map.setLayoutProperty(l, 'icon-allow-overlap', !!(S.cat || (S.searchCats && S.searchCats.length))); });
     if (map.getLayer('poi-far')) map.setLayerZoomRange('poi-far', farMin(), 24);
     if (map.getLayer('poi')) map.setFilter('poi', poiFilter(true));
+    poiVis();
     if (map.getLayer('place-label') && PLACES.seoul) map.setFilter('place-label', ['all', ['in', ['get', 'class'], ['literal', ['city', 'town', 'borough', 'suburb', 'quarter', 'neighbourhood', 'village']]], ['any', ['==', ['get', 'class'], 'city'], ['!', ['within', { type: 'Polygon', coordinates: PLACES.seoul }]]]]);
   }
   function poiFilter(tiles) {
@@ -235,7 +238,7 @@
     map.addLayer({ id: 'adm-gu', type: 'symbol', source: 'adm', minzoom: 10, maxzoom: 14.5, filter: ['==', ['get', 'l'], 6], layout: { 'text-field': ['get', 'n'], 'text-font': ['Noto Sans Bold'], 'text-size': ['interpolate', ['linear'], ['zoom'], 10, 12, 13, 15], 'text-letter-spacing': -0.02 }, paint: { 'text-color': lc.s, 'text-halo-color': lc.h, 'text-halo-width': 1.8 } });
     map.addLayer({ id: 'adm-dong', type: 'symbol', source: 'adm', minzoom: 12.5, maxzoom: 17, filter: ['==', ['get', 'l'], 8], layout: { 'text-field': ['get', 'n'], 'text-font': ['Noto Sans Regular'], 'text-size': 12, 'text-letter-spacing': -0.02, 'text-padding': 6 }, paint: { 'text-color': lc.n, 'text-halo-color': lc.h, 'text-halo-width': 1.8 } });
     ['poi', 'poi-far'].forEach(l => { map.on('click', l, e => { const f = e.features[0]; openPlace(featToPlace(f)); }); map.on('mouseenter', l, () => map.getCanvas().style.cursor = 'pointer'); map.on('mouseleave', l, () => map.getCanvas().style.cursor = ''); });
-    drawIncident(); drawRoute(); if (PLACES.seoul) refreshPoi();
+    drawIncident(); drawRoute(); if (PLACES.seoul) refreshPoi(); poiVis();
   }
   function setMapTheme(cb) {
     styleTheme = document.documentElement.dataset.theme;
@@ -648,7 +651,7 @@
     const sp = g ? splitAt(r.coords, g) : { frac: 0, along: 0 };
     const steps = (r.steps || []).map(st => ({ st, along: project(r.coords, st.maneuver.location).along, said: false }));
     S.nav = { r, g, sp, steps, safeSaid: sp.along <= 0, offCount: 0, start: Date.now(), simAlong: 0 };
-    S.preview = null; drawRoute(r, g);
+    S.preview = null; drawRoute(r, g); poiVis();
     document.body.classList.add('nav'); show($('#navTop')); $('#tabbar').classList.add('hide');
     if (!S.em) { $('#fabs').style.bottom = ''; }
     renderEm(); requestWake();
@@ -712,8 +715,9 @@
     const n = S.nav; if (!n) return; const dest = n.r.dest;
     endNav(true); say('안전한 곳에 도착했어요.');
     if (S.em) { S.em.arrived = true; S.em.outside = true; renderEm(); }
-    modal(`<div class="mi" style="background:var(--safe-soft);color:var(--safe)">${IC.shield}</div><h3>안전한 곳에 도착했어요</h3><p>${esc(dest ? dest.name : '')}에서 현장 안내를 기다려 주세요. 다치거나 연기를 마셨다면 바로 119에 알리세요.</p><div class="btns"><a class="btn light" href="tel:119">119 전화</a><button class="btn dark" id="m-ok">확인</button></div>`);
+    modal(`<div class="mi" style="background:var(--safe-soft);color:var(--safe)">${IC.shield}</div><h3>안전한 곳에 도착했어요</h3><p>${esc(dest ? dest.name : '')}에서 현장 안내를 기다려 주세요. 다치거나 연기를 마셨다면 바로 119에 알리세요.</p><div class="btns">${S.em ? '<button class="btn light" id="m-ok">대피 지도 유지</button><button class="btn safe" id="m-care">회복 지원 보기</button>' : '<a class="btn light" href="tel:119">119 전화</a><button class="btn dark" id="m-ok">확인</button>'}</div>${S.em ? '<a class="m-119" href="tel:119">다치거나 연기를 마셨다면 119 전화</a>' : ''}`);
     $('#m-ok').onclick = () => { closeModal(); if (!S.em && S.inc) setTimeout(showCareCard, 350); };
+    const mc = $('#m-care'); if (mc) mc.onclick = () => { closeModal(); endNav(true); exitEm(); setTimeout(() => setTab('care'), 200); };
   }
   function endNav(silent) {
     if (simTimer) { clearInterval(simTimer); simTimer = null; }
@@ -721,7 +725,7 @@
     if (!S.em) $('#tabbar').classList.remove('hide');
     if (map) map.setPadding(S.em ? { top: 90, bottom: 220, left: 0, right: 0 } : { top: 0, bottom: 0, left: 0, right: 0 });
     if (S.sheet === 'nav' || S.sheet === 'route') closeSheet();
-    drawRoute(); if (S.em) renderEm();
+    drawRoute(); poiVis(); if (S.em) renderEm();
     if (!silent && speechSynthesis) speechSynthesis.cancel && speechSynthesis.cancel();
   }
   // 음성
@@ -885,7 +889,7 @@
     else { const to = qn + ro(sr.target.name); empty = `<div class="note sr-empty">${IC.info}<span>${useMe ? `내 주변 1km 안에는 ‘${esc(sr.q)}’ 검색 결과가 없어요. ${to} 떠나 볼까요?` : `지금 지도에는 ‘${esc(sr.q)}’ 검색 결과가 없어요. 지도 여행은 잠깐 멈추고 ${to} 돌아가 볼까요?`}</span></div><button class="btn line sr-go" id="srGo">${to} 이동</button>`; }
     const body = `<div class="list-head"><h4>${esc(sr.q)} 검색 결과</h4><div class="basis" id="basis"><button data-b="me" class="${S.listBase === 'me' ? 'on' : ''}">내 위치 기준</button><button data-b="map" class="${S.listBase === 'map' ? 'on' : ''}">현재 지도 기준</button></div></div>
       <div class="cat-pick" id="catPick">${CAT_ORDER.map(k => `<button data-k="${k}" class="${cats.includes(k) ? 'on' : ''}"><i class="dot ${k}"></i>${CATS[k].label}</button>`).join('')}</div>
-      <div class="muted list-sub">${cats.length ? (useMe ? `내 위치 1km 안, 가까운 순` : (S.listBase === 'me' ? '위치를 찾지 못해 지도 가운데에서 가까운 순' : '지금 화면 안, 가운데에서 가까운 순')) + (more ? '으로 30곳까지' : '') : '보고 싶은 시설을 골라 주세요'}</div>
+      <div class="muted list-sub">${cats.length ? (useMe ? `내 위치 1km 안, 가까운 순` : (S.listBase === 'me' ? '위치를 찾지 못해 지도 가운데에서 가까운 순' : '화면 가운데에서 가까운 순')) + (more ? '으로 30곳까지' : '') + (!useMe && S.pos ? '<i class="sep"></i>거리는 내 위치 기준' : '') : '보고 싶은 시설을 골라 주세요'}</div>
       <div class="list">${all.length ? all.map((p, i) => `<button class="row sr-row" data-i="${i}"><span class="ic" style="background:${CATS[p.cat].bg || CATS[p.cat].color}">${glyphSvg(p.cat)}</span><span class="tx"><b>${esc(p.name)}</b><small>${[g && dist(p.c, g.c) <= g.cautionR ? '통제 구역 안' : '', S.pos ? '도보 ' + fmtMin(dist(S.pos.c, p.c)) : '', why(p) || CATS[p.cat].label + (p.kind ? ' ' + esc(p.kind) : '')].filter(Boolean).join('<i class="sep"></i>')}</small></span><span class="rt">${fmtDist(S.pos ? dist(S.pos.c, p.c) : p.d)}</span></button>`).join('') : empty}</div>`;
     if (S.sheet === 'list') { $('#sheetBody').innerHTML = '<div class="sh-in">' + body + '</div>'; sheetTo(SH.state || 'half'); } else openSheet('list', body);
     document.querySelectorAll('#basis button').forEach(b => b.onclick = () => { S.listBase = b.dataset.b; listSearch(); });
@@ -901,7 +905,7 @@
     all = all.slice(0, 20);
     const g = S.inc && S.inc.status !== 'out' ? incGeo(S.inc) : null;
     const body = `<div class="list-head"><h4>가까운 ${CATS[S.cat].label}</h4><div class="basis" id="basis"><button data-b="me" class="${S.listBase === 'me' ? 'on' : ''}">내 위치 기준</button><button data-b="map" class="${S.listBase === 'map' ? 'on' : ''}">현재 지도 기준</button></div></div>
-      <div class="muted list-sub">${useMe ? '내 위치에서 가까운 순' : (S.listBase === 'me' ? '위치를 찾지 못해 지도 가운데에서 가까운 순' : '지금 화면 안, 가운데에서 가까운 순')}</div>
+      <div class="muted list-sub">${useMe ? '내 위치에서 가까운 순' : (S.listBase === 'me' ? '위치를 찾지 못해 지도 가운데에서 가까운 순' : '화면 가운데에서 가까운 순') + (!useMe && S.pos ? '<i class="sep"></i>거리는 내 위치 기준' : '')}</div>
       <div class="list">${all.length ? all.map((p, i) => `<button class="row" data-i="${i}"><span class="ic" style="background:${CATS[p.cat].bg || CATS[p.cat].color}${CATS[p.cat].ring ? ';box-shadow:0 0 0 3px ' + CATS[p.cat].ring + ' inset' : ''}">${glyphSvg(p.cat)}</span><span class="tx"><b>${esc(p.name)}</b><small>${g && dist(p.c, g.c) <= g.cautionR ? '통제 구역 안<i class="sep"></i>' : ''}${S.pos ? '도보 ' + fmtMin(dist(S.pos.c, p.c)) : ''}</small></span><span class="rt">${fmtDist(S.pos ? dist(S.pos.c, p.c) : p.d)}</span></button>`).join('') : '<div class="note">' + IC.info + '<span>' + (useMe ? '근처에서 찾지 못했어요. ' : '이 화면 안에는 없어요. ') + '지도를 움직이거나 축소해 보세요.</span></div>'}</div>`;
     if (S.sheet === 'list') { $('#sheetBody').innerHTML = '<div class="sh-in">' + body + '</div>'; sheetTo(SH.state || 'half'); } else openSheet('list', body);
     document.querySelectorAll('#basis button').forEach(b => b.onclick = () => { S.listBase = b.dataset.b; listCat(); });
@@ -1020,7 +1024,7 @@
     function draw() {
       const f = st.floor;
       let h = '';
-      if (!f) { h = `<div class="plan-guide" style="margin-top:0"><b>엘리베이터 대신 계단으로 대피하세요.</b><small>발화 위치 ${esc(fireWhere(S.inc))}<br>지금 계신 층을 고르면 그 층의 피난안내도와 대피 경로를 보여드려요.</small></div><div class="eyebrow" style="margin:18px 0 10px">지금 계신 층</div><div class="flgrid" id="flSeg">${floors.map(x => `<button data-f="${x}" class="${x === S.inc.floor ? 'fire' : ''}">${Plan.floorShort(x)}${x === S.inc.floor ? '<i>발화</i>' : ''}</button>`).join('')}</div>`; $('#planBody').innerHTML = h; bind(); return; }
+      if (!f) { h = `<div class="plan-guide" style="margin-top:0"><b>엘리베이터 대신 계단으로 대피하세요.</b><small>발화 위치 ${esc(fireWhere(S.inc))}<br>지금 계신 층을 고르면 그 층의 피난안내도와 대피 경로를 보여드려요.</small></div><div class="eyebrow" style="margin:18px 0 10px">지금 계신 층</div><div class="flgrid" id="flSeg">${floors.map(x => `<button data-f="${x}" class="${x === S.inc.floor ? 'fire' : ''}">${Plan.floorKo(x)}${x === S.inc.floor ? '<i>발화</i>' : ''}</button>`).join('')}</div>`; $('#planBody').innerHTML = h; bind(); return; }
       if (false) { h += `<div class="plan-guide"><b>엘리베이터 대신 계단으로 대피하세요.</b><small>발화 위치 ${esc(fireWhere(S.inc))}<br>층을 고르면 그 층의 안내도와 대피 경로를 보여드려요.</small></div>`; $('#planBody').innerHTML = h; bind(); return; }
       const photo = LS.get(photoKey(b.id, f), null);
       const r = Plan.render(b, f, { roomId: st.room, fire: S.inc });
@@ -1339,14 +1343,14 @@
   }
   function statusLayer(c) {
     const si = stepIndex(c);
-    const T = { recv: ['접수됐어요', IC.check, 'var(--ok)'], consult: ['상담을 시작했어요', IC.chat, 'var(--ok)'], docs: ['서류를 확인하고 있어요', IC.doc, 'var(--ok)'], more: ['서류를 조금 더 받아야 해요', IC.pen, 'var(--warn)'], done: ['지원이 완료됐어요', IC.shield, 'var(--ok)'], closed: ['상담으로 안내를 마쳤어요', IC.chat, 'var(--sub)'] }[c.state];
+    const T = { recv: ['접수됐어요', IC.check, 'var(--ok)'], consult: ['상담을 시작했어요', IC.chat, 'var(--ok)'], docs: ['서류를 확인하고 있어요', IC.doc, 'var(--ok)'], more: ['서류를 조금 더 받아야 해요', IC.pen, 'var(--warn)'], done: ['지원이 완료됐어요', IC.shield, 'var(--ok)'], closed: ['상담으로 안내를 마쳤어요', IC.check, 'var(--ok)'] }[c.state];
     const when = s => { const l = (c.log || []).find(x => x.s === s); return l ? ymd(l.t) + '<br>' + hhmm(l.t) : ''; };
     const keys = ['recv', 'consult', c.state === 'more' ? 'more' : 'docs', c.state === 'closed' ? 'closed' : 'done'];
     const labels = ['접수', '상담', c.state === 'more' ? '서류 보완' : '서류 확인', c.state === 'closed' ? '안내 마침' : '완료'];
     const thumbs = [].concat(...(c.docs || []).map(d => d.thumbs || [])).filter(Boolean);
     const ndoc = (c.docs || []).reduce((a, d) => a + (d.thumbs ? d.thumbs.length : 0), 0);
     let h = `<div class="status-hero"><div class="ico" style="color:${T[2]}">${T[1]}</div><h2>${T[0]}</h2></div>
-      <div class="stepper"><span class="fillline" style="width:${76 * si / 3}%"></span>${labels.map((l, i) => `<div class="st ${i < si ? 'done' : ''} ${i === si ? 'cur' : ''} ${i === si && c.state === 'more' ? 'warn' : ''} ${i === si && c.state === 'closed' ? 'end' : ''}"><i></i><b>${l}</b><small>${when(keys[i])}</small></div>`).join('')}</div>`;
+      <div class="stepper"><span class="fillline" style="width:${76 * si / 3}%"></span>${labels.map((l, i) => { const skip = c.state === 'closed' && i === 2 && !when('docs'); return `<div class="st ${skip ? 'skip' : i < si ? 'done' : ''} ${i === si ? 'cur' : ''} ${i === si && c.state === 'more' ? 'warn' : ''}"><i></i><b>${l}</b><small>${skip ? '해당 없음' : when(keys[i])}</small></div>`; }).join('')}</div>`;
     if (c.state === 'more' && c.more) h += `<div class="alertbox">${IC.alert}<span><b>${esc(c.more.doc)}</b><br>${esc(c.more.why)}</span></div>`;
     if (c.state === 'closed') h += `<div class="alertbox info">${IC.info}<span>상담에서 안내를 마쳤어요. 다른 지원이 필요하면 언제든 새로 신청해 주세요.</span></div>`;
     if (c.method === 'visit' || c.needVisit) h += `<div class="alertbox info">${IC.visit}<span>${c.visitAt ? '<b>' + esc(c.visitAt) + '</b> 방문 예약됐어요. 신분증과 원본 서류를 가져와 주세요.' : '원본 확인과 서명을 위해 <b>회복지원 창구 방문</b>이 필요해요. 아래에서 날짜를 골라 주세요.'}</span></div>`;
@@ -1395,7 +1399,7 @@
         ${S.cases[0] ? `<button class="setrow" id="myCase"><span class="ic">${IC.doc}</span><span class="tx"><b>내 접수번호</b><small>${esc(S.cases[0].no)}</small></span></button>` : ''}
         <button class="setrow" id="devRow"><span class="ic">${IC.code}</span><span class="tx"><b>개발자 모드</b><small>${S.set.dev ? '켜짐' : '꺼짐'}</small></span><span class="switch ${S.set.dev ? 'on' : ''}"></span></button>
         ${S.set.dev ? `<button class="btn dark full" id="devOpen" style="margin-top:4px">시연 설정</button>` : ''}
-        <div class="ver">${CONFIG.name} 1.9.15</div>`;
+        <div class="ver">${CONFIG.name} 1.9.16</div>`;
       document.querySelectorAll('#setBody .segc').forEach(sg => sg.querySelectorAll('button').forEach(b => b.onclick = () => segSlide(sg, b, () => { S.set[sg.dataset.k] = b.dataset.v; saveSet(); applyLook(); draw(); })));
       const flip = (el, fn) => { el.classList.toggle('on'); setTimeout(fn, motionOn() ? 240 : 0); };
       $('#fsSys').onclick = e => flip(e.currentTarget, () => { S.set.fs = S.set.fs === 'system' ? 'm' : 'system'; saveSet(); applyLook(); draw(); });
@@ -1441,7 +1445,7 @@
             <button class="btn danger full dv-find" id="dvFind" ${finding ? 'disabled' : ''}>${IC.pin}${finding ? '건물을 찾고 있어요' : (S.set.hereB ? '다시 찾기' : '지금 있는 건물 찾기')}</button>
             ${S.set.hereB ? `<div class="dv-found">${IC.check}<span><b>${esc(S.set.hereB.name)}</b><small>${esc(S.set.hereB.addr || '')}${S.set.hereB.levels ? (S.set.hereB.addr ? '<i class="sep"></i>' : '') + '지상 ' + S.set.hereB.levels + '층' : ''}</small></span></div>` : `<div class="muted dv-note">GPS로 지금 서 있는 건물을 찾아요. 다른 건물로 옮기면 다시 눌러 주세요.</div>`}`)}
           ${cx('start', auto && tb, lbl('시작 위치') + seg('start', [['inside', '건물 안'], ['danger', '위험 구역'], ['safe', '안전 구역']]))}
-          ${cx('floor', !!tb, lbl('발화 층') + `<div class="seg">${floors.map(f => `<button data-ff="${f}" class="${curFloor === f ? 'on' : ''}">${Plan.floorShort(f)}</button>`).join('')}</div>` + seg('side', [['서쪽', '서쪽'], ['동쪽', '동쪽']]))}
+          ${cx('floor', !!tb, lbl('발화 층') + `<div class="seg">${floors.map(f => `<button data-ff="${f}" class="${curFloor === f ? 'on' : ''}">${Plan.floorKo(f)}</button>`).join('')}</div>` + seg('side', [['서쪽', '서쪽'], ['동쪽', '동쪽']]))}
           <div class="muted dv-note">지도에서 건물을 길게 눌러도 그 건물에 바로 발령할 수 있어요.</div>
         </div>
         <div class="setgroup"><div class="lbl">회복 지원 진행 <small>신청한 뒤 담당자 처리를 흉내 내요</small></div><div class="devgrid"><button class="btn light" data-ac="next">다음 단계</button><button class="btn light" data-ac="more">서류 보완 요청</button><button class="btn light" data-ac="visit">방문 필요</button><button class="btn light" data-ac="closed">상담으로 마침</button></div></div>
@@ -1594,5 +1598,5 @@
     if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
   }
   start();
-  window.__sw = { S, get map() { return map; }, drawRoute, startNav, boot, newIncident, presetBuilding, setTab, openPlan, planEvac };
+  window.__sw = { S, get map() { return map; }, drawRoute, startNav, boot, newIncident, presetBuilding, setTab, openPlan, planEvac, enterEm, arrive, statusLayer };
 })();
