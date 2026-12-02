@@ -250,6 +250,7 @@
     const _ease = map.easeTo.bind(map); map.easeTo = (o, e) => { camOwner = folCall ? 'f' : 'o'; return _ease(Object.assign({ easing: spring }, o), e); };
     const _jump = map.jumpTo.bind(map); map.jumpTo = (o, e) => { camOwner = folCall ? 'f' : 'o'; return _jump(o, e); };
     map.on('load', addAppLayers);
+    map.once('load', () => { if (window.__hideSplash) window.__hideSplash(); });
     map.on('dragstart', e => { if (e.originalEvent) setCam('free'); });
     let lmT; map.on('moveend', () => { if (S.sheet === 'list' && S.listBase === 'map' && S.searching && S.search) { clearTimeout(lmT); lmT = setTimeout(() => { if (S.sheet === 'list' && S.searching && S.search) listSearch(); }, 150); return; } if (S.sheet === 'list' && S.listBase === 'map' && S.cat) { clearTimeout(lmT); lmT = setTimeout(() => { if (S.sheet === 'list' && S.listBase === 'map' && S.cat) listCat(); }, 150); } });
     map.on('rotate', () => { const b = map.getBearing(); $('#btnCompass').hidden = Math.abs(b) < 2 && S.cam !== 'heading'; $('#btnCompass svg').style.transform = 'rotate(' + (-b) + 'deg)'; });
@@ -1394,7 +1395,7 @@
         ${S.cases[0] ? `<button class="setrow" id="myCase"><span class="ic">${IC.doc}</span><span class="tx"><b>내 접수번호</b><small>${esc(S.cases[0].no)}</small></span></button>` : ''}
         <button class="setrow" id="devRow"><span class="ic">${IC.code}</span><span class="tx"><b>개발자 모드</b><small>${S.set.dev ? '켜짐' : '꺼짐'}</small></span><span class="switch ${S.set.dev ? 'on' : ''}"></span></button>
         ${S.set.dev ? `<button class="btn dark full" id="devOpen" style="margin-top:4px">시연 설정</button>` : ''}
-        <div class="ver">${CONFIG.name} 1.9.14</div>`;
+        <div class="ver">${CONFIG.name} 1.9.15</div>`;
       document.querySelectorAll('#setBody .segc').forEach(sg => sg.querySelectorAll('button').forEach(b => b.onclick = () => segSlide(sg, b, () => { S.set[sg.dataset.k] = b.dataset.v; saveSet(); applyLook(); draw(); })));
       const flip = (el, fn) => { el.classList.toggle('on'); setTimeout(fn, motionOn() ? 240 : 0); };
       $('#fsSys').onclick = e => flip(e.currentTarget, () => { S.set.fs = S.set.fs === 'system' ? 'm' : 'system'; saveSet(); applyLook(); draw(); });

@@ -17,8 +17,20 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
 <link rel="stylesheet" href="app.css">
+<style id="splashCss">
+#splash{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#EDEDEB;opacity:0;animation:spIn .25s ease .3s forwards;transition:opacity .3s ease;font-family:'Pretendard Variable',Pretendard,-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR',sans-serif}
+#splash .sp-lg{width:84px;height:84px;border-radius:50%;display:grid;place-items:center;background:#171717}
+#splash svg{width:46px;height:46px;fill:none;stroke:#F25623;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#splash .sp-dot{fill:#fff}
+#splash .sp-nm{font-size:28px;font-weight:800;letter-spacing:-.04em;color:#171717}
+#splash.dk{background:#0A0F24}#splash.dk .sp-lg{background:#F4F4F6}#splash.dk .sp-dot{fill:#171717}#splash.dk .sp-nm{color:#F3F3F5}
+#splash.go{opacity:0 !important;animation:none;pointer-events:none}
+@keyframes spIn{to{opacity:1}}
+</style>
 </head>
 <body>
+<div id="splash" aria-hidden="true"><div class="sp-lg"><svg viewBox="0 0 24 24"><g transform="translate(0 .55)"><path d="M7.4 19h6.1a3.35 3.35 0 0 0 0-6.7h-2.9a3.65 3.65 0 0 1 0-7.3H17.2"/><path d="M14.2 2 17.2 5 14.2 8"/><circle class="sp-dot" cx="7.4" cy="19" r="1.7" stroke="none"/></g></svg></div><div class="sp-nm">세이프웨이</div></div>
+<script>(function(){var t='system';try{t=(JSON.parse(localStorage.getItem('sw.settings'))||{}).theme||'system'}catch(e){}var d=t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);var el=document.getElementById('splash');if(d)el.className='dk';var gone=false;window.__hideSplash=function(){if(gone)return;gone=true;var o=getComputedStyle(el).opacity;el.className+=' go';setTimeout(function(){el.remove()},o>0?320:0)};setTimeout(window.__hideSplash,8000)})();</script>
 <div id="app">
   <div id="map"></div>
 
