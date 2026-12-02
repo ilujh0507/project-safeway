@@ -674,7 +674,7 @@
     // 다음 갈림길
     const next = n.steps.find(s => s.along > pr.along + 4 && s.st.maneuver.type !== 'depart');
     let main, sub, icon;
-    if (next) { const tx = stepText(next.st); const d = next.along - pr.along; main = (next.st.maneuver.type === 'arrive' ? '' : Math.max(5, Math.round(d / 5) * 5) + 'm 앞 ') + tx.t; sub = next.st.name || (n.r.dest ? n.r.dest.name + ' 방향' : ''); icon = tx.icon;
+    if (next) { const tx = stepText(next.st); const d = next.along - pr.along; main = next.st.maneuver.type === 'arrive' ? (d > 20 ? '목적지까지 ' + fmtDist(d) : '곧 목적지예요') : Math.max(5, Math.round(d / 5) * 5) + 'm 앞 ' + tx.t; sub = next.st.name || (n.r.dest ? n.r.dest.name + ' 방향' : ''); icon = tx.icon;
       if (!next.said && d < 35) { next.said = true; say(next.st.maneuver.type === 'arrive' ? '잠시 후 목적지에 도착해요.' : Math.max(10, Math.round(d / 10) * 10) + '미터 앞에서 ' + (tx.t === '직진' ? '직진하세요.' : tx.t + ' 가세요.')); }
     } else { main = fmtDist(n.remaining) + ' 직진'; sub = n.r.dest ? n.r.dest.name : ''; icon = 'straight'; }
     const inSafe = pr.along >= n.sp.along;
@@ -1394,7 +1394,7 @@
         ${S.cases[0] ? `<button class="setrow" id="myCase"><span class="ic">${IC.doc}</span><span class="tx"><b>내 접수번호</b><small>${esc(S.cases[0].no)}</small></span></button>` : ''}
         <button class="setrow" id="devRow"><span class="ic">${IC.code}</span><span class="tx"><b>개발자 모드</b><small>${S.set.dev ? '켜짐' : '꺼짐'}</small></span><span class="switch ${S.set.dev ? 'on' : ''}"></span></button>
         ${S.set.dev ? `<button class="btn dark full" id="devOpen" style="margin-top:4px">시연 설정</button>` : ''}
-        <div class="ver">${CONFIG.name} 1.9.13</div>`;
+        <div class="ver">${CONFIG.name} 1.9.14</div>`;
       document.querySelectorAll('#setBody .segc').forEach(sg => sg.querySelectorAll('button').forEach(b => b.onclick = () => segSlide(sg, b, () => { S.set[sg.dataset.k] = b.dataset.v; saveSet(); applyLook(); draw(); })));
       const flip = (el, fn) => { el.classList.toggle('on'); setTimeout(fn, motionOn() ? 240 : 0); };
       $('#fsSys').onclick = e => flip(e.currentTarget, () => { S.set.fs = S.set.fs === 'system' ? 'm' : 'system'; saveSet(); applyLook(); draw(); });
