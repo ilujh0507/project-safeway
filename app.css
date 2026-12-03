@@ -417,12 +417,6 @@ textarea.inp,input.inp{ width:100%; border:0; background:var(--card); border-rad
 .acc{ font-size:.82rem; color:var(--sub); margin-top:-.6rem; margin-bottom:1rem; }
 .toast{ position:absolute; left:50%; top:calc(var(--safe-top) + 64px); transform:translateX(-50%); z-index:45; background:#171717; color:#fff; border-radius:999px; padding:12px 18px; font-size:.9rem; font-weight:700; box-shadow:var(--shadow); animation:toastIn var(--d) var(--ease); max-width:calc(100% - 32px); text-align:center; }
 @keyframes toastIn{ from{ transform:translate(-50%,-20px); opacity:0 } }
-.push{ position:absolute; left:8px; right:8px; top:calc(var(--safe-top) + 8px); z-index:50; border-radius:24px; padding:14px 16px; background:rgba(245,245,245,.86); -webkit-backdrop-filter:blur(24px); backdrop-filter:blur(24px); color:#171717; box-shadow:0 14px 40px rgba(0,0,0,.25); animation:pushIn .35s var(--ease); cursor:pointer; }
-@keyframes pushIn{ from{ transform:translateY(-120%) } }
-.push .ph{ display:flex; justify-content:space-between; font-size:.75rem; color:#6B6B6B; margin-bottom:4px; font-weight:600; }
-.push b{ display:block; color:#D7261E; font-size:.95rem; margin-bottom:2px; }
-.push p{ margin:0; font-size:.88rem; line-height:1.45; }
-.push a{ color:#2F5797; }
 
 /* 설정 */
 .segc{ display:flex; background:var(--card2); border-radius:999px; padding:4px; gap:2px; }
@@ -451,8 +445,6 @@ body.care #top *, body.care #fabs, body.care #fabs *{ pointer-events:none !impor
 @keyframes downOut{ to{ transform:translateY(115%) } }
 .toast.leaving{ animation:toastOut var(--d2) var(--ease) forwards; }
 @keyframes toastOut{ to{ transform:translate(-50%,-16px); opacity:0 } }
-.push.leaving{ animation:pushOut var(--d) var(--ease) forwards; }
-@keyframes pushOut{ to{ transform:translateY(-130%) } }
 #emPanel.leaving{ animation:downOut var(--d) var(--ease) forwards; }
 #emBand.leaving{ animation:bandOut var(--d) var(--ease) forwards; }
 #navTop{ animation:bandIn var(--d) var(--ease); }
@@ -787,3 +779,19 @@ html,body{ touch-action:manipulation; }
 .ps-it.on .ck{ opacity:1; }
 .ps-it:active{ background:var(--card); }
 :root[data-motion="off"] .ps-dim, :root[data-motion="off"] .ps-box{ animation:none; }
+
+/* 재난문자 수신 화면: 배경 블러는 아이폰, 메시지 창은 갤럭시 방식 */
+.push{ position:absolute; inset:0; z-index:60; display:flex; align-items:center; justify-content:center; padding:0 18px; background:rgba(20,20,22,.28); -webkit-backdrop-filter:blur(28px) saturate(1.4); backdrop-filter:blur(28px) saturate(1.4); animation:pushBg .28s ease; }
+.push .cbs{ width:100%; max-width:360px; background:#FFFFFF; color:#171717; border-radius:28px; padding:22px 24px 6px; box-shadow:0 18px 50px rgba(0,0,0,.28); animation:cbsIn .32s var(--ease); }
+.push .cbs-h{ display:flex; align-items:center; gap:12px; margin-bottom:16px; font-size:1.12rem; font-weight:700; letter-spacing:-.02em; }
+.push .cbs-h svg{ width:30px; height:30px; flex:none; }
+.push .cbs-b{ margin:0; font-size:1.02rem; line-height:1.55; letter-spacing:-.01em; word-break:keep-all; cursor:pointer; }
+.push .cbs-b a{ color:#2F5797; text-decoration:underline; text-underline-offset:2px; word-break:break-all; }
+.push .cbs-ok{ display:block; width:100%; margin-top:14px; padding:14px 0 16px; border:0; background:none; font:inherit; font-size:1.02rem; font-weight:700; color:#B4562A; cursor:pointer; }
+:root[data-theme="dark"] .push .cbs{ background:#24262B; color:#F3F3F5; }
+:root[data-theme="dark"] .push .cbs-b a{ color:#8DAAF0; }
+:root[data-theme="dark"] .push .cbs-ok{ color:#E98A5A; }
+.push.leaving{ animation:fadeOut .22s ease forwards; }
+@keyframes pushBg{ from{ background:rgba(20,20,22,0); -webkit-backdrop-filter:blur(0); backdrop-filter:blur(0); } }
+@keyframes cbsIn{ from{ transform:scale(.9); opacity:0 } }
+:root[data-motion="off"] .push, :root[data-motion="off"] .push .cbs{ animation:none; }

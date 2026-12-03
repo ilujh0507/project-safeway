@@ -465,13 +465,23 @@
       enterEm({ outside: true }); planEvac();
     };
   }
+  // 건물 외곽선 밖으로 몇 m 나왔는지(안이면 음수)
+  function edgeOut(c, ring) {
+    const k = Math.cos(rad(c[1])) * 111320, m = q => [(q[0] - c[0]) * k, (q[1] - c[1]) * 110540];
+    let best = Infinity;
+    for (let i = 0; i < ring.length; i++) { const a = m(ring[i]), b = m(ring[(i + 1) % ring.length]); const dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy; const t = L ? Math.max(0, Math.min(1, -(a[0] * dx + a[1] * dy) / L)) : 0; best = Math.min(best, Math.hypot(a[0] + dx * t, a[1] + dy * t)); }
+    return inRing(c, ring) ? -best : best;
+  }
   function onPosition() {
     if (S.cam === 'follow' || S.cam === 'heading') followCam();
     if (S.nav) navTick();
     // 대피 모드에서 건물 밖으로 확실히 나온 것이 잡히면 먼저 물어본다
     if (S.em && !S.em.outside && !S.nav && S.inc && S.pos) {
       const g = incGeo(S.inc); const d = dist(S.pos.c, g.c);
-      if (d - S.pos.acc > g.inR) { if (!outsideSince) outsideSince = Date.now(); if (Date.now() - outsideSince > 5000 && Date.now() - exitAskT > 60000 && $('#modal').hidden && $('#layer').hidden) { exitAskT = Date.now(); askExit(); } }
+      // 건물 외곽선에서 얼마나 떨어졌는지를 GPS 오차와 비교한다. 오차가 크면(건물 안, 신호 약함) 묻지 않고, 오차가 작아지면 그만큼 빨리 묻는다.
+      const acc = S.pos.acc || 50, out = edgeOut(S.pos.c, S.inc.b.ring);
+      const sure = acc <= 50 && out > Math.max(8, acc);
+      if (sure) { if (!outsideSince) outsideSince = Date.now(); if (Date.now() - outsideSince > 3000 && Date.now() - exitAskT > 30000 && $('#modal').hidden && $('#layer').hidden) { exitAskT = Date.now(); askExit(); } }
       else outsideSince = 0;
     }
   }
@@ -1399,7 +1409,7 @@
         ${S.cases[0] ? `<button class="setrow" id="myCase"><span class="ic">${IC.doc}</span><span class="tx"><b>내 접수번호</b><small>${esc(S.cases[0].no)}</small></span></button>` : ''}
         <button class="setrow" id="devRow"><span class="ic">${IC.code}</span><span class="tx"><b>개발자 모드</b><small>${S.set.dev ? '켜짐' : '꺼짐'}</small></span><span class="switch ${S.set.dev ? 'on' : ''}"></span></button>
         ${S.set.dev ? `<button class="btn dark full" id="devOpen" style="margin-top:4px">시연 설정</button>` : ''}
-        <div class="ver">${CONFIG.name} 1.9.16</div>`;
+        <div class="ver">${CONFIG.name} 1.9.19</div>`;
       document.querySelectorAll('#setBody .segc').forEach(sg => sg.querySelectorAll('button').forEach(b => b.onclick = () => segSlide(sg, b, () => { S.set[sg.dataset.k] = b.dataset.v; saveSet(); applyLook(); draw(); })));
       const flip = (el, fn) => { el.classList.toggle('on'); setTimeout(fn, motionOn() ? 240 : 0); };
       $('#fsSys').onclick = e => flip(e.currentTarget, () => { S.set.fs = S.set.fs === 'system' ? 'm' : 'system'; saveSet(); applyLook(); draw(); });
@@ -1569,15 +1579,34 @@
     $('#da-fire').onclick = async () => { closeModal(); const b = await buildingAt(c); newIncident(b, null, S.set.side || '동쪽'); toast(b.name + '에 화재를 발령했어요'); };
     $('#da-me').onclick = () => { closeModal(); S.set.loc = 'sim'; saveSet(); if (S.nav) { if (S.nav.r && project(S.nav.r.coords, c).off > 35) { S.pos = { c, acc: 6, h: null, t: Date.now() }; updateMe(); reroute(); } else { S.nav.simAlong = project(S.nav.r.coords, c).along; setPos(c, 6, null); } return; } stopGeo(); setPos(c, 6, null); };
   }
+  // 재난문자 경보음: 국제 표준 경보 신호(853Hz와 960Hz 두 음을 함께)를 직접 만들어 재생. 이어폰에서도 놀라지 않게 작게.
+  let toneCtx = null, toneStop = null;
+  function cbsTone() {
+    try {
+      if (toneStop) toneStop();
+      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      toneCtx = toneCtx || new AC(); if (toneCtx.state === 'suspended') toneCtx.resume();
+      const c = toneCtx, t0 = c.currentTime + .05, out = c.createGain(); out.gain.value = 0.05; out.connect(c.destination);
+      const env = c.createGain(); env.gain.value = 0; env.connect(out);
+      const oscs = [853, 960].map(f => { const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = f; o.connect(env); o.start(t0); return o; });
+      [[0, 2], [2.5, 3.5], [4, 5]].forEach(([a, b]) => { env.gain.setValueAtTime(0, t0 + a); env.gain.linearRampToValueAtTime(1, t0 + a + .04); env.gain.setValueAtTime(1, t0 + b - .04); env.gain.linearRampToValueAtTime(0, t0 + b); });
+      const end = t0 + 5.1; oscs.forEach(o => o.stop(end));
+      toneStop = () => { try { out.gain.cancelScheduledValues(c.currentTime); out.gain.setValueAtTime(out.gain.value, c.currentTime); out.gain.linearRampToValueAtTime(0, c.currentTime + .08); oscs.forEach(o => o.stop(c.currentTime + .1)); } catch (e) { } toneStop = null; };
+      setTimeout(() => { toneStop = null; }, 5200);
+    } catch (e) { }
+  }
   function pushCBS() {
     if (S.inc) { S.inc.recv = true; saveInc(); renderStatus(); }
     const inc = S.inc; const link = location.origin + location.pathname + '?alert=' + encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(Object.assign({}, inc, { b: Object.assign({}, inc.b, { ring: inc.b.ring.map(q => [+q[0].toFixed(6), +q[1].toFixed(6)]), center: [+inc.b.center[0].toFixed(6), +inc.b.center[1].toFixed(6)] }) }))))));
     const el = $('#push');
-    el.innerHTML = `<div class="ph"><span>긴급재난문자</span><span>지금</span></div><b>[긴급재난문자]</b><p>${hhmm(inc.started)} ${esc(inc.b.addr || '')} ${esc(inc.b.name)} ${esc(Plan.floorText(inc.floor))} 화재 발생. 건물 안에 계신 분은 엘리베이터를 쓰지 말고 계단으로 대피하세요. 대피 안내 <a>${esc(link.replace(/^https?:\/\//, '').slice(0, 38))}…</a></p>`;
-    el.hidden = false; if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
-    el.onclick = () => { leave(el); history.replaceState(null, '', link.replace(location.origin, '')); boot(true); };
-    show(el); el.style.animation = 'none'; el.offsetHeight; el.style.animation = '';
-    setTimeout(() => { leave(el); }, 12000);
+    const gu = ((inc.b.addr || '').match(/(\S+[구군시])(\s|$)/) || [])[1];
+    const from = gu ? gu + (/[구군]$/.test(gu) ? '청' : '') : '행정안전부';
+    el.innerHTML = `<div class="cbs" role="alertdialog" aria-label="긴급재난문자"><div class="cbs-h"><svg viewBox="0 0 24 24"><path d="M10.3 3.6 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.6a2 2 0 0 0-3.4 0Z" fill="#D9472B"/><path d="M12 9v5" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="17.3" r="1.25" fill="#fff"/></svg>긴급재난문자</div><p class="cbs-b">[${esc(from)}] ${hhmm(inc.started)} ${esc(inc.b.addr || '')} ${esc(inc.b.name)} ${esc(Plan.floorText(inc.floor))} 화재 발생. 건물 안에 계신 분은 엘리베이터를 쓰지 말고 계단으로 대피하세요. 대피 안내 <a>${esc(link.replace(/^https?:\/\//, '').slice(0, 38))}…</a></p><button class="cbs-ok" type="button">확인</button></div>`;
+    if (navigator.vibrate) navigator.vibrate([400, 150, 400, 150, 400]);
+    cbsTone();
+    el.querySelector('.cbs-b').onclick = () => { if (toneStop) toneStop(); leave(el); history.replaceState(null, '', link.replace(location.origin, '')); boot(true); };
+    el.querySelector('.cbs-ok').onclick = () => { if (toneStop) toneStop(); leave(el); };
+    show(el);
   }
 
   /* ================= 시작 ================= */
@@ -1598,5 +1627,5 @@
     if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
   }
   start();
-  window.__sw = { S, get map() { return map; }, drawRoute, startNav, boot, newIncident, presetBuilding, setTab, openPlan, planEvac, enterEm, arrive, statusLayer };
+  window.__sw = { S, get map() { return map; }, drawRoute, startNav, boot, newIncident, presetBuilding, setTab, openPlan, planEvac, enterEm, arrive, statusLayer, pushCBS, setPos, edgeOut };
 })();
