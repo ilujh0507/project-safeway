@@ -1163,6 +1163,17 @@
     renderCare(); el.scrollTop = 0;
     if (motionOn()) { el.classList.remove('care-back'); el.offsetHeight; el.classList.add('care-back'); setTimeout(() => el.classList.remove('care-back'), 560); }
   }
+  // 보험 안내: 나를 보장하는 보험, 건물이 가입한 보험, 세이프웨이가 하는 일
+  function openInsurance() {
+    openLayer(`<div class="lhead"><button class="back" data-close>${IC.back}</button><div class="t">보험 안내</div></div><div class="lbody ins">
+      <div class="h2">화재 피해는<br>두 가지 보험으로 보장돼요</div>
+      <p class="lead">따로 가입하지 않아도 돼요. 어떤 보험을 받을 수 있는지 세이프웨이가 함께 확인해 드려요.</p>
+      <div class="ins-card"><span class="ins-k">나를 보장하는 보험</span><b>시민안전보험</b><p>사는 곳의 시, 군, 구가 주민 모두를 자동으로 가입시켜요. 화재로 다치거나 숨진 경우 등을 보장해요.</p><div class="note">${IC.info}<span>보장 항목과 금액은 주소지 지자체마다 달라요.</span></div></div>
+      <div class="ins-card"><span class="ins-k">건물이 가입한 보험</span><b>화재 의무 보험</b><p>백화점, 마트 같은 다중이용 건물은 화재로 생긴 이용객의 신체와 재산 피해를 보장하는 보험에 가입돼 있어요. 두고 온 물건이 망가졌다면 이 보험으로 확인해요.</p></div>
+      <div class="ins-card"><span class="ins-k">세이프웨이가 하는 일</span><b>안내하고 끝까지 챙겨요</b><p>받을 수 있는 보험을 안내하고, 필요한 서류 준비를 도와요. 손해액 확인은 손해사정법인이 맡고, 보험금 청구는 본인 이름으로 이루어져요. 상담과 안내는 무료예요.</p></div>
+      <a class="btn line full ins-link" href="https://www.safekorea.go.kr" target="_blank" rel="noopener">내 지역 보장 내용 확인하기</a>
+      <p class="muted ins-foot">국민재난안전포털로 연결돼요.</p></div>`);
+  }
   function renderCare() {
     const el = $('#care');
     if (!S.auth) {
@@ -1170,9 +1181,9 @@
         <div class="h1">대피 후에도<br>곁에 있을게요</div>
         <p class="lead">두고 온 물건, 몸과 마음, 받을 수 있는 보상까지 한 곳에서 도와드려요.</p>
         <div class="statcard"><div class="cols"><div><div class="n">6가지</div><div class="l">지원 항목</div></div><div><div class="n">5분</div><div class="l">신청 시간</div></div><div><div class="n o">3년</div><div class="l">보상 청구 기한</div></div></div>
-        <div class="pl2">${IC.shield}<span>시민안전보험에 자동으로 가입돼 있어요. 상담과 안내는 무료예요.</span></div></div>
+        <button class="pl2 ins-go" id="c-ins">${IC.shield}<span>시민안전보험에 자동으로 가입돼 있어요. 상담과 안내는 무료예요.</span><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button></div>
         <div class="intro-go"><button class="cta" id="c-auth"><span><b>간편인증으로 시작</b><small>PASS, 카카오, 네이버, 토스</small></span><span class="go">${IC.arrow}</span></button></div></div>`;
-      $('#c-auth').onclick = authFlow; fillLogos(); return;
+      $('#c-auth').onclick = authFlow; $('#c-ins').onclick = openInsurance; fillLogos(); return;
     }
     const act = S.cases.filter(c => c.state !== 'done' && c.state !== 'closed');
     const cur = act[0] || S.cases[0];
@@ -1272,8 +1283,9 @@
       const nx = $('#apNext'); nx.disabled = false; nx.textContent = '다음';
       if (st.step === 0) {
         $('#ap').innerHTML = `<div class="h2">무엇이 걱정되나요?</div><p class="lead">여러 개 골라도 돼요.</p><div class="tiles">${WORRY.map(w => `<button class="tile ${w.c} ${st.worries.includes(w.k) ? 'on' : ''}" data-k="${w.k}"><span class="ck">${IC.check}</span><span class="ti">${w.ic}</span><span class="tt">${w.t}</span></button>`).join('')}</div>
-          <div id="itemBox" ${st.worries.includes('item') ? '' : 'hidden'}><div class="field" style="margin-top:14px"><label>두고 온 물건과 위치</label><textarea class="inp" id="apItems" rows="3" placeholder="예: 7층 매표소 앞 검정 백팩, 노트북">${esc(st.items)}</textarea></div></div>`;
-        document.querySelectorAll('#ap .tile').forEach(b => b.onclick = () => { const k = b.dataset.k; st.worries = st.worries.includes(k) ? st.worries.filter(x => x !== k) : st.worries.concat(k); b.classList.toggle('on'); $('#itemBox').hidden = !st.worries.includes('item'); nx.disabled = !st.worries.length; });
+          <div id="itemBox" ${st.worries.includes('item') ? '' : 'hidden'}><div class="field" style="margin-top:14px"><label>두고 온 물건과 위치</label><textarea class="inp" id="apItems" rows="3" placeholder="예: 7층 매표소 앞 검정 백팩, 노트북">${esc(st.items)}</textarea></div></div><div id="compBox" ${st.worries.includes('comp') ? '' : 'hidden'}><button class="note ins-mini" id="apIns">${IC.info}<span>시민안전보험과 건물 보험 둘 다 확인해 드려요. <u>보험 안내 보기</u></span></button></div>`;
+        document.querySelectorAll('#ap .tile').forEach(b => b.onclick = () => { const k = b.dataset.k; st.worries = st.worries.includes(k) ? st.worries.filter(x => x !== k) : st.worries.concat(k); b.classList.toggle('on'); $('#itemBox').hidden = !st.worries.includes('item'); $('#compBox').hidden = !st.worries.includes('comp'); nx.disabled = !st.worries.length; });
+        $('#apIns').onclick = openInsurance;
         $('#apItems').oninput = e => st.items = e.target.value;
         nx.disabled = !st.worries.length;
       } else if (st.step === 1) {
@@ -1409,7 +1421,7 @@
         ${S.cases[0] ? `<button class="setrow" id="myCase"><span class="ic">${IC.doc}</span><span class="tx"><b>내 접수번호</b><small>${esc(S.cases[0].no)}</small></span></button>` : ''}
         <button class="setrow" id="devRow"><span class="ic">${IC.code}</span><span class="tx"><b>개발자 모드</b><small>${S.set.dev ? '켜짐' : '꺼짐'}</small></span><span class="switch ${S.set.dev ? 'on' : ''}"></span></button>
         ${S.set.dev ? `<button class="btn dark full" id="devOpen" style="margin-top:4px">시연 설정</button>` : ''}
-        <div class="ver">${CONFIG.name} 1.9.19</div>`;
+        <div class="ver">${CONFIG.name} 1.9.20</div>`;
       document.querySelectorAll('#setBody .segc').forEach(sg => sg.querySelectorAll('button').forEach(b => b.onclick = () => segSlide(sg, b, () => { S.set[sg.dataset.k] = b.dataset.v; saveSet(); applyLook(); draw(); })));
       const flip = (el, fn) => { el.classList.toggle('on'); setTimeout(fn, motionOn() ? 240 : 0); };
       $('#fsSys').onclick = e => flip(e.currentTarget, () => { S.set.fs = S.set.fs === 'system' ? 'm' : 'system'; saveSet(); applyLook(); draw(); });
@@ -1627,5 +1639,5 @@
     if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
   }
   start();
-  window.__sw = { S, get map() { return map; }, drawRoute, startNav, boot, newIncident, presetBuilding, setTab, openPlan, planEvac, enterEm, arrive, statusLayer, pushCBS, setPos, edgeOut };
+  window.__sw = { S, get map() { return map; }, drawRoute, startNav, boot, newIncident, presetBuilding, setTab, openPlan, planEvac, enterEm, arrive, statusLayer, pushCBS, setPos, edgeOut, openInsurance, applyFlow };
 })();

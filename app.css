@@ -795,3 +795,17 @@ html,body{ touch-action:manipulation; }
 @keyframes pushBg{ from{ background:rgba(20,20,22,0); -webkit-backdrop-filter:blur(0); backdrop-filter:blur(0); } }
 @keyframes cbsIn{ from{ transform:scale(.9); opacity:0 } }
 :root[data-motion="off"] .push, :root[data-motion="off"] .push .cbs{ animation:none; }
+
+/* 보험 안내 */
+.statcard .ins-go{ width:100%; border:0; border-top:1px solid #333; background:none; font:inherit; text-align:left; cursor:pointer; }
+.statcard .ins-go span{ flex:1; }
+.statcard .ins-go .chev{ width:1.1rem; height:1.1rem; fill:none; stroke:#8C8C8A; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; color:inherit; }
+.ins .ins-card{ background:var(--card); border-radius:var(--r-md); padding:18px 18px 14px; margin-bottom:12px; }
+.ins .ins-k{ display:block; font-size:.8rem; font-weight:700; color:var(--safe); margin-bottom:4px; }
+.ins .ins-card b{ display:block; font-size:1.15rem; letter-spacing:-.03em; margin-bottom:6px; }
+.ins .ins-card p{ margin:0 0 6px; font-size:.92rem; line-height:1.55; color:var(--ink2); word-break:keep-all; }
+.ins .ins-card .note{ margin:10px 0 2px; }
+.ins .ins-link{ margin-top:8px; text-decoration:none; display:flex; align-items:center; justify-content:center; }
+.ins .ins-foot{ text-align:center; font-size:.8rem; margin:8px 0 0; }
+.ins-mini{ width:100%; margin:14px 0 0; border:0; font:inherit; text-align:left; cursor:pointer; }
+.ins-mini u{ color:var(--safe); text-underline-offset:2px; }
